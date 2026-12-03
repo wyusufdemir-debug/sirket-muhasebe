@@ -226,6 +226,19 @@ tr:last-child td{border-bottom:0}
 @keyframes up{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 #main>*{animation:up .35s ease both}
 @media (prefers-reduced-motion:reduce){#main>*{animation:none}}
+.acol{display:grid;gap:16px;align-content:start}
+@media (max-width:1180px){.acol{display:contents}.acol>section{grid-column:1/-1}.o-gelir{order:1}.o-gider{order:2}.o-ozet{order:3}.o-tek{order:4}}
+.mtools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.mc small{font-size:11px;opacity:.75}.mc i.wait{background:var(--sun)}
+.irow{margin-inline:-10px;padding-inline:10px;border-radius:12px}.irow.miss{background:var(--coral2)}
+.hint.warn{color:var(--neg);font-weight:600}
+.clr{opacity:.45}.irow:hover .clr,.clr:focus-visible{opacity:1}
+details.grp{border-top:1px solid var(--line)}details.grp:first-of-type{border-top:0}
+details.grp>summary{display:flex;align-items:center;gap:10px;padding:12px 2px;cursor:pointer;list-style:none;min-height:44px}
+details.grp>summary::-webkit-details-marker{display:none}
+details.grp>summary::before{content:'';width:7px;height:7px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(-45deg);transition:transform .15s;flex:none}
+details.grp[open]>summary::before{transform:rotate(45deg)}
+.grp .gn{font-size:15px;font-weight:800}.grp .gc{font-size:12.5px;color:var(--mute);font-weight:600}.grp .gt{margin-left:auto}
 /* giriş kapısı */
 .gate{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:max(20px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom));overflow:auto;background:radial-gradient(900px 520px at 105% -8%,var(--g1),transparent 62%),radial-gradient(760px 520px at -12% 108%,var(--g2),transparent 60%),var(--bg)}
 .gate[hidden]{display:none}
@@ -364,13 +377,13 @@ up:'<path d="M12 19V5m0 0-6 6m6-6 6 6"/>',down:'<path d="M12 5v14m0 0-6-6m6 6 6-
 const ic=(n,s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]||''}</svg>`;
 
 /* ---------- para biçimi ---------- */
-let FMT,FMTI,CMP,SYM='₺';
+let FMT,FMTI,FMTI2,CMP,SYM='₺';
 function setFmt(){const c=S.settings?.cur||'TRY';try{FMT=new Intl.NumberFormat('tr-TR',{style:'currency',currency:c,maximumFractionDigits:0})}catch{FMT=new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY',maximumFractionDigits:0})}
- FMTI=new Intl.NumberFormat('tr-TR',{maximumFractionDigits:2});CMP=new Intl.NumberFormat('tr-TR',{notation:'compact',maximumFractionDigits:1});
+ FMTI=new Intl.NumberFormat('tr-TR',{maximumFractionDigits:2});FMTI2=new Intl.NumberFormat('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2});CMP=new Intl.NumberFormat('tr-TR',{notation:'compact',maximumFractionDigits:1});
  SYM=(FMT.formatToParts(0).find(p=>p.type==='currency')||{}).value||'₺'}
 const money=n=>FMT.format(Math.round(num(n))||0);
 const nmoney=n=>(n<0?'−':'')+FMT.format(Math.abs(Math.round(num(n))));
-const fmtIn=n=>has(n)?FMTI.format(num(n)):'';
+const fmtIn=n=>has(n)?(Math.round(num(n)*100)%100?FMTI2:FMTI).format(num(n)):'';
 function parseMoney(s){s=String(s??'').trim().replace(/[₺$€\s]/g,'').replace(/(TL|TRY)$/i,'');if(!s)return null;
  const neg=/^[-−]/.test(s);s=s.replace(/^[-−]/,'');
  if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');else if(/\.\d{3}$/.test(s)||(s.match(/\./g)||[]).length>1)s=s.replace(/\./g,'');
@@ -387,7 +400,7 @@ const werr=e=>{toast('Kaydedilemedi'+(e?.code==='42501'?': bu işlem için yetki
 const m1=m=>m+'-01';
 async function q(p){const r=await p;if(r.error)throw r.error;return r.data}
 function row(col,id,c){switch(col){
- case 'items':return{id,name:c.name,kind:c.type==='in'?'income':'expense',start_month:m1(c.start),end_month:c.end?m1(c.end):null,sort:num(c.order),active:true};
+ case 'items':return{id,name:c.name,kind:c.type==='in'?'income':'expense',category:c.cat||null,start_month:m1(c.start),end_month:c.end?m1(c.end):null,sort:num(c.order),active:true};
  case 'entries':return{id,month:m1(String(c.date).slice(0,7)),entry_date:c.date,kind:c.type==='in'?'income':'expense',recurring_id:null,title:c.name,amount:num(c.amount),note:c.note||null};
  case 'assets':return{id,month:m1(String(c.date).slice(0,7)),entry_date:c.date,kind:'asset',recurring_id:null,title:c.name,category:c.cat||null,amount:num(c.amount),life_years:num(c.life),note:c.note||null};
  case 'partners':return{id,name:c.name,type:c.role==='hissedar'?'hissedar':'ortak',color:num(c.color)%8,sort:num(c.order),active:c.active!==false};
@@ -590,22 +603,39 @@ function drawTrend(s,tm){const c=C(),W=s.clientWidth,H=s.clientHeight;if(!W||!H)
  s.onpointerleave=()=>{tip.hidden=true;hov.setAttribute('opacity',0)}}
 
 /* ---------- AYLIK ---------- */
+let ONLYMISS=false;const GOPEN=ls.get('mh-gopen')||{};
+const GORDER=['Personel','Vergiler','Ofis','İletişim','Operasyon','Finans'];
+function groupItems(list){const g={};for(const it of list){const k=(it.cat||'').trim()||'Diğer';(g[k]=g[k]||[]).push(it)}
+ return Object.entries(g).sort(([a],[b])=>(a==='Diğer')-(b==='Diğer')||((GORDER.indexOf(a)+1||99)-(GORDER.indexOf(b)+1||99))||a.localeCompare(b,'tr'))}
 function vAylik(){const c=C(),cm=curM(),pend=pending();
  if(!SELM||!c.byM[SELM])SELM=(pend.find(o=>isLate(o.m))||{}).m||(c.byM[cm]?cm:c.months.at(-1));
  const m=SELM,o=c.byM[m]||{tot:0,miss:0,inc:0,exp:0,ast:0,pEx:0,pIn:0},v=S.months[m]?.v||{},pv=S.months[addM(m,-1)]?.v||{};
- const its=c.items.filter(it=>it.start<=m&&(!it.end||m<=it.end)),yr=m.slice(0,4),done=o.tot-o.miss,canPrev=its.some(it=>!has(v[it.id])&&has(pv[it.id]));
+ const its=c.items.filter(it=>it.start<=m&&(!it.end||m<=it.end)),yr=m.slice(0,4),done=o.tot-o.miss,canPrev=CANEDIT&&its.some(it=>!has(v[it.id])&&has(pv[it.id]));
  const top=`<div><h1>Aylık veriler</h1><p>Her ay tekrar eden ama tutarı değişen kalemler. Eksik aylar panelde ve menüde hatırlatılır.</p></div><div class="acts"><button class="btn" data-act="items">${ic('edit',18)}Kalemleri düzenle</button><button class="btn pri" data-act="entry">${ic('plus',18)}Tek seferlik kayıt</button></div>`;
- const row=it=>{const x=v[it.id],ok=has(x),lx=pv[it.id];return `<div class="irow"><span class="dot ${ok?'ok':''}" title="${ok?'Girildi':'Bekliyor'}"></span><div><div class="nm">${esc(it.name)}</div><div class="hint">${has(lx)?'Geçen ay '+money(lx):'Geçen ay veri yok'}</div></div><label class="money"><span>${esc(SYM)}</span><input class="inp" id="v-${esc(it.id)}" inputmode="decimal" autocomplete="off" enterkeyhint="next" data-mi="${esc(it.id)}" ${CANEDIT?'':'readonly'} value="${esc(fmtIn(x))}" placeholder="Tutar gir" aria-label="${esc(it.name)} tutarı"></label>${has(lx)&&!ok?`<button class="btn sm" data-act="same" data-i="${esc(it.id)}">Aynı</button>`:ok?`<button class="btn sm ghost" data-act="clr" data-i="${esc(it.id)}" aria-label="${esc(it.name)} tutarını temizle">${ic('x',16)}</button>`:'<span></span>'}</div>`};
- const col=(t,type)=>{const l=its.filter(i=>(i.type==='in')===(type==='in'));const tot=l.reduce((s,i)=>s+num(v[i.id]),0);return `<section class="card span6"><div class="ch"><h2>${t}</h2><span class="r"><b class="nw">${money(tot)}</b></span></div>${l.length?l.map(row).join(''):`<div class="empty">Tanımlı ${type==='in'?'gelir':'gider'} kalemi yok.<br><br><button class="btn sm" data-act="item" data-type="${type}">${ic('plus',16)}Kalem ekle</button></div>`}</section>`};
+ const row=it=>{const x=v[it.id],ok=has(x),lx=pv[it.id];let hint='',warn=false;
+  if(has(lx)){hint='Geçen ay '+money(lx);if(ok&&num(lx)>0){const pc=(num(x)-num(lx))/num(lx)*100;if(Math.abs(pc)>=1){warn=Math.abs(pc)>=50;hint+=` · ${pc>0?'▲':'▼'} %${Math.abs(pc).toFixed(0)}${warn?' — kontrol et':''}`}}}
+  else if(!ok)hint='Tutar bekleniyor';
+  return `<div class="irow ${ok?'':'miss'}"><span class="dot ${ok?'ok':''}" title="${ok?'Girildi':'Bekliyor'}"></span><div><div class="nm">${esc(it.name)}</div>${hint?`<div class="hint ${warn?'warn':''}">${hint}</div>`:''}</div><label class="money"><span>${esc(SYM)}</span><input class="inp" id="v-${esc(it.id)}" inputmode="decimal" autocomplete="off" enterkeyhint="next" data-mi="${esc(it.id)}" ${CANEDIT?'':'readonly'} value="${esc(fmtIn(x))}" placeholder="Tutar gir" aria-label="${esc(it.name)} tutarı"></label>${has(lx)&&!ok?`<button class="btn sm" data-act="same" data-i="${esc(it.id)}">Aynı</button>`:ok?`<button class="btn sm ghost clr" data-act="clr" data-i="${esc(it.id)}" aria-label="${esc(it.name)} tutarını temizle" title="Temizle">${ic('x',15)}</button>`:'<span></span>'}</div>`};
+ const block=(t,type)=>{const all=its.filter(i=>(i.type==='in')===(type==='in')),l=ONLYMISS?all.filter(i=>!has(v[i.id])):all,tot=all.reduce((s,i)=>s+num(v[i.id]),0),miss=all.filter(i=>!has(v[i.id])).length;
+  const groups=groupItems(l),grouped=groups.length>1||(groups[0]&&groups[0][0]!=='Diğer');
+  const body=!all.length?`<div class="empty">Tanımlı ${type==='in'?'gelir':'gider'} kalemi yok.<br><br><button class="btn sm" data-act="item" data-type="${type}">${ic('plus',16)}Kalem ekle</button></div>`
+   :!l.length?`<div class="empty">Bu bölümde eksik kalem yok.</div>`
+   :grouped?groups.map(([g,gl])=>{const key=type+':'+g,gm=gl.filter(i=>!has(v[i.id])).length,gt=gl.reduce((s,i)=>s+num(v[i.id]),0),open=GOPEN[key]??(gm>0||matchMedia('(min-width:641px)').matches);
+     return `<details class="grp" data-g="${esc(key)}" ${open?'open':''}><summary><span class="gn">${esc(g)}</span><span class="gc">${gl.length} kalem${gm?` · <b class="neg">${gm} eksik</b>`:''}</span><b class="gt nw">${money(gt)}</b></summary>${gl.map(row).join('')}</details>`}).join('')
+   :l.map(row).join('');
+  return `<section class="card blk ${type==='in'?'o-gelir':'o-gider'}"><div class="ch"><h2>${t}</h2>${miss?`<span class="chip coral">${miss} eksik</span>`:`<span class="chip lime">tamam</span>`}<span class="r"><b class="nw">${money(tot)}</b></span></div>${body}</section>`};
  const ents=Object.values(S.entries).filter(e=>String(e.date).slice(0,7)===m).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
  const asts=Object.values(S.assets).filter(e=>String(e.date).slice(0,7)===m);
+ const chipsFrom=c.start>yr+'-01'?c.start:yr+'-01';
  let h=`<div class="grid"><section class="card span12"><div class="mhead"><button class="btn ico" data-act="mstep" data-n="-1" aria-label="Önceki ay" ${c.byM[addM(m,-1)]?'':'disabled'}>${ic('l')}</button><div><h2>${mLabel(m)}</h2><span class="mute" style="font-size:13.5px">${o.tot?`${done}/${o.tot} kalem girildi`:'Bu ay için kalem yok'}${m===cm?' · içinde bulunulan ay':''}</span></div><button class="btn ico" data-act="mstep" data-n="1" aria-label="Sonraki ay" ${c.byM[addM(m,1)]?'':'disabled'}>${ic('r')}</button>
-  <div class="prog"><div class="track" style="height:10px"><i style="width:${o.tot?done/o.tot*100:0}%;background:${o.miss?'var(--sun)':'var(--lime)'}"></i></div></div>${canPrev?`<button class="btn sm lime" data-act="fillPrev">Boşları geçen ayla doldur</button>`:''}</div>
-  <div class="mchips" role="group" aria-label="${yr} ayları">${mRange(yr+'-01',yr+'-12').map(x=>{const q=c.byM[x];const st=!q||!q.tot?'na':q.miss?'':'ok';return `<button class="mc" data-act="pickM" data-m="${x}" aria-pressed="${x===m}" ${q?'':'disabled'}><i class="${st}"></i>${mShort(x)}</button>`}).join('')}</div></section>`;
- h+=col('Gelirler','in')+col('Giderler','out');
- h+=`<section class="card span7"><div class="ch"><h2>Tek seferlik kayıtlar</h2><div class="r"><button class="btn sm" data-act="entry">${ic('plus',16)}Ekle</button></div></div>${ents.length?`<table class="stack"><thead><tr><th>Tarih</th><th>Açıklama</th><th>Tür</th><th class="num">Tutar</th><th></th></tr></thead><tbody>${ents.map(e=>`<tr><td class="nw">${dLabel(e.date)}</td><td>${esc(e.name)}${e.note?`<br><small class="mute">${esc(e.note)}</small>`:''}</td><td>${e.type==='in'?'<span class="chip lime">Gelir</span>':'<span class="chip">Gider</span>'}</td><td class="num"><b>${e.type==='in'?'+':'−'}${money(e.amount)}</b></td><td><div class="rowacts"><button class="btn sm ghost" data-act="entry" data-id="${esc(e.id)}" aria-label="Düzenle">${ic('edit',16)}</button><button class="btn sm ghost" data-act="delEntry" data-id="${esc(e.id)}" aria-label="Sil">${ic('trash',16)}</button></div></td></tr>`).join('')}</tbody></table>`:'<div class="empty">Bu ay tekrar etmeyen gelir veya gider yok.</div>'}</section>`;
- h+=`<section class="card span5"><div class="ch"><h2>${MN[+m.slice(5)-1]} özeti</h2></div><div class="sum"><div><span>Gelir</span><b>${money(o.inc)}</b></div><div><span>Gider</span><b>−${money(o.exp)}</b></div><div><span>Demirbaş hariç kâr</span><b class="${o.pEx<0?'neg':''}">${nmoney(o.pEx)}</b></div><div><span>Demirbaş${asts.length?` <small class="mute">(${asts.map(a=>esc(a.name)).join(', ')})</small>`:''}</span><b>−${money(o.ast)}</b></div><div><span><b>Demirbaş dahil kâr</b></span><b class="big ${o.pIn<0?'neg':''}">${nmoney(o.pIn)}</b></div></div>${o.miss?`<p class="fine">${o.miss} kalem girilmedi; özet eksik olabilir.</p>`:''}</section></div>`;
+  <div class="prog"><div class="track" style="height:10px"><i style="width:${o.tot?done/o.tot*100:0}%;background:${o.miss?'var(--sun)':'var(--lime)'}"></i></div></div></div>
+  <div class="mtools">${o.miss?`<button class="btn sm" data-act="nextMiss">${ic('r',16)}Sonraki eksik kalem</button><button class="btn sm ${ONLYMISS?'pri':''}" data-act="onlyMiss" aria-pressed="${ONLYMISS}">Sadece eksikler (${o.miss})</button>`:`<span class="pst on"><i></i>${o.tot?'Bu ayın tüm kalemleri girildi':'Kalem yok'}</span>`}${canPrev?`<button class="btn sm lime" data-act="fillPrev">Boşları geçen ayla doldur</button>`:''}</div>
+  <div class="mchips" role="group" aria-label="${yr} ayları">${mRange(chipsFrom,yr+'-12').map(x=>{const q=c.byM[x];const st=!q||!q.tot?'na':q.miss?(isLate(x)?'':'wait'):'ok';return `<button class="mc" data-act="pickM" data-m="${x}" aria-pressed="${x===m}" ${q?'':'disabled'}><i class="${st}"></i>${mShort(x)}${q&&q.miss?`<small>${q.miss}</small>`:''}</button>`}).join('')}</div></section>`;
+ const summary=`<section class="card o-ozet"><div class="ch"><h2>${MN[+m.slice(5)-1]} özeti</h2>${o.miss?`<span class="chip coral">${o.miss} kalem eksik</span>`:''}</div><div class="sum"><div><span>Gelir</span><b>${money(o.inc)}</b></div><div><span>Gider</span><b>−${money(o.exp)}</b></div><div><span>Demirbaş hariç kâr</span><b class="${o.pEx<0?'neg':''}">${nmoney(o.pEx)}</b></div><div><span>Demirbaş${asts.length?` <small class="mute">(${asts.map(a=>esc(a.name)).join(', ')})</small>`:''}</span><b>${o.ast?'−'+money(o.ast):money(0)}</b></div><div><span><b>Demirbaş dahil kâr</b></span><b class="big ${o.pIn<0?'neg':''}">${nmoney(o.pIn)}</b></div></div>${o.miss?`<p class="fine">Eksik kalemler girilince kâr değişecek.</p>`:''}</section>`;
+ const oneoff=`<section class="card o-tek"><div class="ch"><h2>Tek seferlik kayıtlar</h2><div class="r"><button class="btn sm" data-act="entry">${ic('plus',16)}Ekle</button></div></div>${ents.length?`<table class="stack"><thead><tr><th>Tarih</th><th>Açıklama</th><th class="num">Tutar</th><th></th></tr></thead><tbody>${ents.map(e=>`<tr><td class="nw">${dLabel(e.date)}</td><td>${esc(e.name)} ${e.type==='in'?'<span class="chip lime">Gelir</span>':''}${e.note?`<br><small class="mute">${esc(e.note)}</small>`:''}</td><td class="num"><b>${e.type==='in'?'+':'−'}${money(e.amount)}</b></td><td><div class="rowacts"><button class="btn sm ghost" data-act="entry" data-id="${esc(e.id)}" aria-label="Düzenle">${ic('edit',16)}</button><button class="btn sm ghost" data-act="delEntry" data-id="${esc(e.id)}" aria-label="Sil">${ic('trash',16)}</button></div></td></tr>`).join('')}</tbody></table>`:'<div class="empty">Bu ay tekrar etmeyen gelir veya gider yok.</div>'}</section>`;
+ h+=`<div class="span5 acol">${block('Gelirler','in')}${summary}${oneoff}</div><div class="span7 acol">${block('Giderler','out')}</div></div>`;
  return{top,body:h,after:()=>{const el=document.querySelector('.mc[aria-pressed=true]'),pa=el?.parentElement;if(pa)pa.scrollLeft=el.offsetLeft-pa.offsetLeft-pa.clientWidth/2+el.clientWidth/2}}}
+document.addEventListener('toggle',e=>{const d=e.target;if(d.matches?.('details.grp')){GOPEN[d.dataset.g]=d.open;ls.set('mh-gopen',GOPEN)}},true);
 
 /* ---------- DEMİRBAŞ ---------- */
 function vDemirbas(){const c=C(),all=Object.values(S.assets).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
@@ -831,11 +861,12 @@ function mPay(id,pid){const x=id?S.payments[id]:null,ps=Object.values(S.partners
 function mItem(id,type){const it=id?S.items[id]:null,m0=SELM||curM();
  modal(it?'Kalemi düzenle':'Aylık kalem ekle',`<div class="field"><label for="fN">Kalem adı</label><input class="inp" id="fN" name="name" value="${esc(it?.name||'')}" placeholder="Ör. Ofis kirası" autofocus></div>
  <div class="field"><span class="lb">Tür</span>${rseg('type',[['in','Gelir'],['out','Gider']],it?.type||type||'out')}</div>
+ <div class="field"><label for="fG">Grup (isteğe bağlı)</label><input class="inp" id="fG" name="cat" list="gcats" autocomplete="off" value="${esc(it?.cat||'')}" placeholder="Ör. Personel, Vergiler, Ofis"><datalist id="gcats">${[...new Set([...GORDER,...Object.values(S.items).map(x=>x.cat).filter(Boolean)])].map(x=>`<option>${esc(x)}</option>`).join('')}</datalist><span class="help">Aynı gruptaki kalemler aylık girişte birlikte ve ara toplamla gösterilir.</span></div>
  <div class="field"><span class="lb">Hangi aydan itibaren sorulsun?</span>${mPick('start',it?.start||m0)}</div>`,
  {submit:f=>{if(!f.name.trim())return merr('Kalem adı gerekli.');const st=f.start_y+'-'+f.start_m;if(it?.end&&st>it.end)return merr('Başlangıç, bitiş ayından sonra olamaz.');
-   const d={name:f.name.trim(),type:f.type==='in'?'in':'out',start:st,order:it?num(it.order):Object.keys(S.items).length};if(it?.end)d.end=it.end;put('items',id||uid(),d);toast('Kalem kaydedildi');setTimeout(()=>mItems(),50);return false}})}
+   const d={name:f.name.trim(),type:f.type==='in'?'in':'out',cat:String(f.cat||'').trim().slice(0,40),start:st,order:it?num(it.order):Object.keys(S.items).length};if(it?.end)d.end=it.end;put('items',id||uid(),d);toast('Kalem kaydedildi');setTimeout(()=>mItems(),50);return false}})}
 function mItems(){const its=Object.values(S.items).sort(byOrder),m=SELM||curM();
- modal('Aylık kalemler',`<p class="mute" style="margin:-6px 0 12px;font-size:14px">Bu kalemler her ay sorulur. Artık olmayan kalemi kaldırınca geçmiş ayların verisi korunur.</p><div class="ilist">${its.map(it=>`<div class="it"><span class="chip ${it.type==='in'?'lime':''}">${it.type==='in'?'Gelir':'Gider'}</span><div><b>${esc(it.name)}</b><br><small class="mute">${esc(mLabel(it.start))}${it.end?' – '+esc(mLabel(it.end)):' itibarıyla'}</small></div><div class="rowacts"><button class="btn sm ghost" data-act="item" data-id="${esc(it.id)}" aria-label="Düzenle">${ic('edit',16)}</button>${it.end?`<button class="btn sm" data-act="unarch" data-id="${esc(it.id)}">Geri al</button>`:`<button class="btn sm" data-act="arch" data-id="${esc(it.id)}">Kaldır</button>`}</div></div>`).join('')||'<div class="empty">Henüz kalem yok.</div>'}</div>
+ modal('Aylık kalemler',`<p class="mute" style="margin:-6px 0 12px;font-size:14px">Bu kalemler her ay sorulur. Artık olmayan kalemi kaldırınca geçmiş ayların verisi korunur.</p><div class="ilist">${its.map(it=>`<div class="it"><span class="chip ${it.type==='in'?'lime':''}">${it.type==='in'?'Gelir':'Gider'}</span><div><b>${esc(it.name)}</b><br><small class="mute">${it.cat?esc(it.cat)+' · ':''}${esc(mLabel(it.start))}${it.end?' – '+esc(mLabel(it.end)):' itibarıyla'}</small></div><div class="rowacts"><button class="btn sm ghost" data-act="item" data-id="${esc(it.id)}" aria-label="Düzenle">${ic('edit',16)}</button>${it.end?`<button class="btn sm" data-act="unarch" data-id="${esc(it.id)}">Geri al</button>`:`<button class="btn sm" data-act="arch" data-id="${esc(it.id)}">Kaldır</button>`}</div></div>`).join('')||'<div class="empty">Henüz kalem yok.</div>'}</div>
  <div class="mfoot" style="margin-top:16px"><button class="btn" data-act="item" data-type="in">${ic('plus',16)}Gelir kalemi</button><button class="btn pri" data-act="item" data-type="out">${ic('plus',16)}Gider kalemi</button></div>`,{noForm:1})}
 function mQuick(){modal('Yeni kayıt',`<div class="qk"><button data-act="goMonth" data-m="${(pending()[0]||{}).m||curM()}"><span class="fi" style="background:var(--lime)">${ic('cal')}</span><span><b>Aylık verileri gir</b><small>Tekrar eden gelir ve giderler</small></span></button>
  <button data-act="entry"><span class="fi" style="background:var(--card)">${ic('plus')}</span><span><b>Tek seferlik gelir / gider</b><small>Her ay olmayan kayıtlar</small></span></button>
@@ -858,7 +889,9 @@ const A={
  goMonth:el=>{closeModal();SELM=el.dataset.m;if(location.hash==='#aylik'){dirty()}else location.hash='#aylik';setTimeout(()=>{const i=[...document.querySelectorAll('[data-mi]')].find(x=>!x.value);if(i&&matchMedia('(min-width:641px)').matches)i.focus();else if(i)i.scrollIntoView({block:'center'})},80)},
  pickM:el=>{SELM=el.dataset.m;dirty()},mstep:el=>{SELM=addM(SELM,+el.dataset.n);dirty()},
  same:el=>{const pv=S.months[addM(SELM,-1)]?.v||{};setMonthVal(SELM,el.dataset.i,num(pv[el.dataset.i]))},
- clr:el=>setMonthVal(SELM,el.dataset.i,null),
+ clr:el=>{const id=el.dataset.i,m=SELM,old=S.months[m]?.v?.[id];setMonthVal(m,id,null);if(has(old))toast('Tutar temizlendi',{label:'Geri al',fn:()=>setMonthVal(m,id,old)})},
+ nextMiss:()=>{const i=document.querySelector('.irow.miss [data-mi]');if(i){const d=i.closest('details');if(d&&!d.open)d.open=true;i.scrollIntoView({block:'center'});i.focus({preventScroll:true})}},
+ onlyMiss:()=>{ONLYMISS=!ONLYMISS;dirty()},
  fillPrev:()=>{const c=C(),v={...(S.months[SELM]?.v||{})},pv=S.months[addM(SELM,-1)]?.v||{};let n=0;for(const it of c.items){if(it.start<=SELM&&(!it.end||SELM<=it.end)&&!has(v[it.id])&&has(pv[it.id])){v[it.id]=num(pv[it.id]);n++}}
   if(n){put('months',SELM,{v,at:Date.now()});toast(`${n} kalem geçen ayın tutarıyla dolduruldu; farklı olanları düzelt.`)}},
  entry:el=>{closeModal();guard()&&mEntry(el.dataset.id)},asset:el=>{closeModal();guard()&&mAsset(el.dataset.id)},
