@@ -2,13 +2,16 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Şirket Muhasebesi</title>
 <meta name="theme-color" content="#16171a">
 <meta name="robots" content="noindex, nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Muhasebe">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23d4f25a'/%3E%3Cpath d='M17 45V20l15 15 15-15v25' fill='none' stroke='%2316171a' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -224,7 +227,7 @@ tr:last-child td{border-bottom:0}
 #main>*{animation:up .35s ease both}
 @media (prefers-reduced-motion:reduce){#main>*{animation:none}}
 /* giriş kapısı */
-.gate{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:20px;overflow:auto;background:radial-gradient(900px 520px at 105% -8%,var(--g1),transparent 62%),radial-gradient(760px 520px at -12% 108%,var(--g2),transparent 60%),var(--bg)}
+.gate{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:max(20px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom));overflow:auto;background:radial-gradient(900px 520px at 105% -8%,var(--g1),transparent 62%),radial-gradient(760px 520px at -12% 108%,var(--g2),transparent 60%),var(--bg)}
 .gate[hidden]{display:none}
 .gcard{width:min(440px,100%);background:var(--card);border:1px solid var(--line);border-radius:28px;padding:34px 28px 28px;box-shadow:var(--shadow);text-align:center}
 .gcard .mark{width:58px;height:58px;border-radius:18px;font-size:24px;margin:0 auto 18px}
@@ -256,7 +259,7 @@ body.ro :is([data-act=quick],[data-act=entry],[data-act=asset],[data-act=partner
  .app{grid-template-columns:minmax(0,1fr)}
  .side{display:none}
  .mtop{display:flex}
- .mainw{padding:14px 14px calc(100px + env(safe-area-inset-bottom))}
+ .mainw{padding:calc(14px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) calc(100px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
  .tabs{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--side);padding:8px 6px calc(8px + env(safe-area-inset-bottom));justify-content:space-around;border-radius:22px 22px 0 0}
  .tabs a{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:#b6b8bc;font-size:11px;font-weight:700;text-decoration:none;padding:6px 4px;border-radius:14px;flex:1;min-height:52px}
  .tabs a[aria-current=page]{background:var(--lime);color:#16171a}
@@ -904,7 +907,7 @@ async function boot(){setFmt();route();gate();
 function maybeAsk(){if(ss.get('mh-asked')||!CANEDIT)return;setTimeout(()=>{const late=pending().filter(o=>isLate(o.m));if(!late.length||!$('#modal').hidden)return;ss.set('mh-asked','1');
  modal('Aylık veriler bekliyor',`<p style="margin:0 0 12px">Geçmiş aylarda girilmemiş kalemler var:</p><div class="ilist">${late.slice(0,6).map(o=>`<div class="it"><span class="dot"></span><b>${esc(mLabel(o.m))}</b><span class="chip coral">${o.miss} kalem</span></div>`).join('')}</div><div class="mfoot" style="margin-top:16px"><button class="btn ghost" data-act="close">Sonra</button><button class="btn pri" data-act="goMonth" data-m="${late[0].m}">Şimdi gir</button></div>`,{noForm:1})},600)}
 boot();
-
+if('serviceWorker' in navigator&&location.protocol==='https:')window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 }
 </script>
 </body>
