@@ -8,7 +8,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Muhasebe">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23d4f25a'/%3E%3Cpath d='M17 45V20l15 15 15-15v25' fill='none' stroke='%2316171a' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="icon" type="image/png" href="icons/favicon-64.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -244,6 +244,7 @@ tr:last-child td{border-bottom:0}
 fieldset[disabled] .inp{opacity:.7}
 body.ro :is([data-act=quick],[data-act=entry],[data-act=asset],[data-act=partner],[data-act=pay],[data-act=items],[data-act=item],[data-act=same],[data-act=clr],[data-act=fillPrev],[data-act=delEntry],[data-act=delAsset],[data-act=delPay],[data-act=arch],[data-act=unarch]){display:none!important}
 @media (max-width:640px){.mrow{grid-template-columns:minmax(0,1fr) 44px}.mrow select{grid-column:1/-1;grid-row:2}.madd{grid-template-columns:1fr}}
+.mark:has(img){background:none;padding:0}.mark img{display:block;width:100%;height:100%;border-radius:50%}
 
 /* duyarlı */
 @media (max-width:1180px){.span3{grid-column:span 6}.span4,.span5,.span6,.span7,.span8{grid-column:1/-1}}
@@ -483,7 +484,7 @@ function render(){
  const out=f();$('#top').innerHTML=out.top;main.innerHTML=out.body;out.after&&out.after();
  if(keep){const el=document.getElementById(keep.id);if(el){el.value=keep.v;el.focus({preventScroll:true});try{el.setSelectionRange(keep.s,keep.e)}catch{}}}}
 function chrome(){const s=S.settings||{},name=s.name||'Şirket Muhasebesi',on=MODE==='live'||MODE==='demo',pend=on?pending():[],late=pend.filter(o=>isLate(o.m));
- $('#bName').textContent=name;$('#mName').textContent=name;$('#bMark').textContent=ini(name).slice(0,1);$('#mMark').textContent=ini(name).slice(0,1);
+ $('#bName').textContent=name;$('#mName').textContent=name;for(const id of['#bMark','#mMark']){const el=$(id);if(!el.firstElementChild)el.innerHTML='<img src="icons/logo-128.png" alt="">'}
  $('#mSet').innerHTML=ic('set');
  const link=(k,tab)=>{const[l,i]=VIEWS[k];const cnt=k==='aylik'&&late.length?`<span class="cnt">${late.length}</span>`:'';
   return `<a href="#${k}" ${VIEW===k?'aria-current="page"':''}>${ic(i,tab?22:20)}<span class="lbl">${tab&&k==='aylik'?'Aylık':tab&&k==='rapor'?'Rapor':l}</span>${cnt}</a>`};
@@ -650,7 +651,7 @@ const cmpk=v=>CMP.format(v);
 function pg1(ctx,R,i,n){const g=G(ctx),a=R.a;g.box(0,0,PW,PH,0,K.w);
  ctx.save();ctx.clip(rr(18,18,PW-36,340,24));g.box(18,18,PW-36,340,0,K.ink);g.circ(PW-30,36,150,K.lime);g.circ(PW-150,300,44,K.sun);
  ctx.beginPath();ctx.arc(PW-30,36,196,0,Math.PI*2);ctx.strokeStyle='rgba(255,255,255,.16)';ctx.lineWidth=1;ctx.stroke();ctx.restore();
- g.box(44,46,30,30,9,K.lime);g.t(ini(R.company).slice(0,1),59,66.5,{sz:14,w:800,al:'center'});g.t('Finansal özet raporu',84,66,{sz:10.5,w:600,c:'#c9cbcf'});
+ if(LOGO.complete&&LOGO.naturalWidth)ctx.drawImage(LOGO,44,46,30,30);else{g.box(44,46,30,30,9,K.lime);g.t(ini(R.company).slice(0,1),59,66.5,{sz:14,w:800,al:'center'})}g.t('Finansal özet raporu',84,66,{sz:10.5,w:600,c:'#c9cbcf'});
  let y=g.wrap(R.company,44,140,320,34,{sz:29,w:800,c:'#fff'},2);g.t(R.period,44,y+2,{sz:15,w:700,c:K.lime});
  const hl=`Bu dönemde ${money(a.inc)} gelir elde edildi; demirbaş dahil ${a.pIn>=0?'kâr':'zarar'} ${money(Math.abs(a.pIn))}.`+(a.ast>0?` Demirbaş alımları kârı ${money(a.ast)} azalttı.`:'');
  g.wrap(hl,44,y+40,320,18,{sz:12.5,w:500,c:'#e7e7e3'},4);g.t('Hazırlanma: '+dLabel(today())+(R.miss?` · ${R.miss} kalem girilmemiş`:''),44,336,{sz:9,c:'#9c9ea3'});
@@ -872,11 +873,12 @@ window.addEventListener('hashchange',route);
 function route(){const h=location.hash.slice(1);VIEW=VIEWS[h]?h:'panel';closeModal();window.scrollTo(0,0);dirty()}
 
 /* ---------- giriş ve açılış ---------- */
+const LOGO=new Image();LOGO.onload=()=>{if(VIEW==='rapor')dirty()};LOGO.src='icons/logo-128.png';
 const GSVG='<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
 function saveFile(name,blob){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;a.rel='noopener';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
 function gate(){const g=$('#gate');
  if(MODE==='login'||MODE==='noaccess'){const na=MODE==='noaccess';g.hidden=false;
-  g.innerHTML=`<div class="gcard"><span class="mark">M</span><h1>Şirket Muhasebesi</h1>${na?`<p><b>${esc(EMAIL)}</b> hesabının bu şirkete erişimi yok. Yöneticiden bu e-postayı Ayarlar → Erişimi olanlar listesine eklemesini iste.</p><button class="gbtn" data-act="logout">Başka hesapla giriş yap</button>`:`<p>Aylık gelir-gider, demirbaş ve ortak hesapları tek yerde.</p>${NOTE?`<p class="err">${esc(NOTE)}</p>`:''}<button class="gbtn" data-act="login">${GSVG}Google ile giriş yap</button>`}<button class="btn ghost" style="width:100%;margin-top:10px" data-act="demo">Örnek verilerle incele</button><div class="gnote">Yalnızca yöneticinin eklediği Google hesapları şirket verilerini görebilir.</div></div>`}
+  g.innerHTML=`<div class="gcard"><span class="mark"><img src="icons/logo-128.png" alt="Logo"></span><h1>Şirket Muhasebesi</h1>${na?`<p><b>${esc(EMAIL)}</b> hesabının bu şirkete erişimi yok. Yöneticiden bu e-postayı Ayarlar → Erişimi olanlar listesine eklemesini iste.</p><button class="gbtn" data-act="logout">Başka hesapla giriş yap</button>`:`<p>Aylık gelir-gider, demirbaş ve ortak hesapları tek yerde.</p>${NOTE?`<p class="err">${esc(NOTE)}</p>`:''}<button class="gbtn" data-act="login">${GSVG}Google ile giriş yap</button>`}<button class="btn ghost" style="width:100%;margin-top:10px" data-act="demo">Örnek verilerle incele</button><div class="gnote">Yalnızca yöneticinin eklediği Google hesapları şirket verilerini görebilir.</div></div>`}
  else{g.hidden=true;g.innerHTML=''}}
 async function login(){if(!sb){toast('Bağlantı kurulamadı; sayfayı yenile');return}NOTE='';
  const{error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:'select_account'}}});if(error){NOTE='Giriş başlatılamadı: '+error.message;gate()}}
