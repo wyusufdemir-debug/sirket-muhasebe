@@ -245,6 +245,18 @@ fieldset[disabled] .inp{opacity:.7}
 body.ro :is([data-act=quick],[data-act=entry],[data-act=asset],[data-act=partner],[data-act=pay],[data-act=items],[data-act=item],[data-act=same],[data-act=clr],[data-act=fillPrev],[data-act=delEntry],[data-act=delAsset],[data-act=delPay],[data-act=arch],[data-act=unarch]){display:none!important}
 @media (max-width:640px){.mrow{grid-template-columns:minmax(0,1fr) 44px}.mrow select{grid-column:1/-1;grid-row:2}.madd{grid-template-columns:1fr}}
 .mark:has(img){background:none;padding:0}.mark img{display:block;width:100%;height:100%;border-radius:50%}
+.pst{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mute);font-weight:600}
+.pst i{width:8px;height:8px;border-radius:50%;background:var(--line);flex:none}
+.pst.on{color:var(--pos)}.pst.on i{background:#34c759;box-shadow:0 0 0 3px rgba(52,199,89,.22)}.pst.away i{background:var(--sun)}
+.pstrip{padding:16px 18px}.pstrip h2{display:flex;align-items:center;gap:8px;font-size:16px}
+.pchips{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.pchip{display:flex;gap:10px;align-items:center;background:var(--card2);border-radius:14px;padding:7px 12px 7px 7px;min-width:0}
+.pchip b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pchip small{color:var(--mute);font-size:12px}
+.pchip.dim{opacity:.7}
+.arow{display:flex;gap:10px;align-items:center;padding:6px 10px;font-size:13px;color:#d6d7da}
+.arow i{width:8px;height:8px;border-radius:50%;background:#34c759;box-shadow:0 0 0 3px rgba(52,199,89,.22);flex:none}
+@media (max-width:1023px){#aHead,#alist{display:none}}
+@media (max-width:640px){.pchips{flex-wrap:nowrap;overflow-x:auto;margin-inline:-16px;padding:0 16px 4px}.pchip{flex:none}}
 
 /* duyarlı */
 @media (max-width:1180px){.span3{grid-column:span 6}.span4,.span5,.span6,.span7,.span8{grid-column:1/-1}}
@@ -296,6 +308,8 @@ body.ro :is([data-act=quick],[data-act=entry],[data-act=asset],[data-act=partner
   <nav class="nav" id="nav"></nav>
   <div class="sh" id="pHead">Bekleyen aylar</div>
   <div class="plist" id="plist"></div>
+  <div class="sh" id="aHead" hidden>Şu an aktif</div>
+  <div id="alist"></div>
   <div class="me"><span class="av" id="meAv">·</span><div><b id="meName">Hesabın</b><small id="meSub">Bağlanıyor…</small></div></div>
  </div></aside>
  <div class="mainw">
@@ -491,6 +505,7 @@ function chrome(){const s=S.settings||{},name=s.name||'Şirket Muhasebesi',on=MO
  $('#nav').innerHTML=Object.keys(VIEWS).map(k=>link(k)).join('');
  $('#tabs').innerHTML=['panel','aylik','demirbas','ortaklar','rapor'].map(k=>link(k,1)).join('');
  $('#plist').innerHTML=pend.length?pend.slice(0,6).map(o=>`<button data-act="goMonth" data-m="${o.m}"><i class="${isLate(o.m)?'':'cur'}"></i>${esc(mLabel(o.m))}<span style="margin-left:auto;opacity:.6">${o.miss}</span></button>`).join(''):'<div style="padding:4px 10px;font-size:13px;color:#8a8c91">Hepsi güncel</div>';
+ {const al=$('#alist'),ah=$('#aHead');if(al){const act=MODE==='live'&&ISADMIN?activeList():[];ah.hidden=!act.length;al.innerHTML=act.map(r=>`<div class="arow"><i></i><span>${esc(pname(r))}${r.email===EMAIL?' <span style="opacity:.6">(sen)</span>':''}</span></div>`).join('')}}
  $('#meName').textContent=MODE==='demo'?'Örnek mod':(ME||'Hesabın');$('#meAv').textContent=MODE==='demo'?'Ö':ini(ME||'?');
  $('#meSub').textContent=MODE==='live'?(ROLES[ROLE]||''):MODE==='demo'?'Kaydedilmez':'';
  $('#banner').innerHTML=MODE==='demo'?`<div class="demo"><span>Örnek verilerle inceliyorsun; buradaki değişiklikler kaydedilmez.</span><button class="btn sm lime" data-act="toLogin">Giriş yap</button></div>`:MODE==='live'&&ROLE==='viewer'?`<div class="demo"><span>İzleyici yetkisiyle girdin: verileri görebilir, PDF alabilirsin; kayıt ekleyemezsin.</span></div>`:''}
@@ -514,7 +529,7 @@ function waterfall(a){const st=[['Gelir',0,a.inc,'b-lime'],['Gider',a.inc-a.exp,
 /* ---------- PANEL ---------- */
 function vPanel(){P=fixP(P);const c=C(),ms=pMonths(P),a=agg(ms),cm=curM(),pend=pending(),past=pend.filter(o=>isLate(o.m)),now=pend.find(o=>!isLate(o.m));
  const top=`<div><h1>${hello()}${ME?', '+esc(ME.split(' ')[0]):''}</h1><p>${esc(S.settings?.name||'')} · ${esc(pLabel(P))}</p></div><div class="acts">${perCtl(P,'P')}<button class="btn pri" data-act="quick">${ic('plus',18)}Yeni kayıt</button></div>`;
- let h='<div class="grid">';
+ let h='<div class="grid">'+presenceStrip();
  if(past.length)h+=`<section class="remind warn span12"><span class="ri">${ic('alert',22)}</span><div class="rt"><b>${past.length===1?esc(mLabel(past[0].m))+' verileri eksik':past.length+' ayın verileri eksik'}</b><p>${past.slice(0,4).map(o=>esc(mLabel(o.m))+': '+o.miss+' kalem').join(' · ')}${past.length>4?' ve diğerleri':''}</p></div><button class="btn pri" data-act="goMonth" data-m="${past[0].m}">Şimdi gir</button></section>`;
  else if(now)h+=`<section class="remind ok span12"><span class="ri">${ic('cal',22)}</span><div class="rt"><b>${esc(mLabel(now.m))} açık</b><p>${now.miss} kalem bekliyor; son gün ${esc(dLabel(addM(now.m,1)+'-'+pad(num(S.settings?.rday)||1)))}.</p></div><button class="btn" data-act="goMonth" data-m="${now.m}">Gir</button></section>`;
  const pm=P.k==='m'?[addM(P.m,-1)].filter(m=>c.byM[m]):P.k==='y'?ms.map(m=>addM(m,-12)).filter(m=>c.byM[m]):[];
@@ -742,7 +757,7 @@ function vAyarlar(){const s=S.settings||{},live=MODE==='live',ro=live&&!ISADMIN,
  <p class="err" id="sErr"></p><button class="btn pri" type="submit">${ic('check',18)}Kaydet</button></fieldset></form></section>
  <section class="card span5"><div class="ch"><h2>Hesap</h2></div><div class="sum"><div><span>Giriş yapan</span><b>${esc(ME||'—')}</b></div><div><span>E-posta</span><b style="overflow-wrap:anywhere;white-space:normal;text-align:right">${esc(me||'—')}</b></div><div><span>Yetki</span><b>${live?esc(ROLES[ROLE]||'—'):'Örnek mod'}</b></div><div><span>Kayıt yeri</span><b>${live?'Supabase (nur-takip)':'Kaydedilmiyor'}</b></div></div>
  <p class="fine">Girişler Google hesabıyla yapılır. Yalnızca “Erişimi olanlar” listesindeki e-postalar şirket verilerini görebilir; her değişiklik kimin yaptığıyla birlikte kayda geçer.</p>${live?`<button class="btn" style="margin-top:14px" data-act="logout">Çıkış yap</button>`:`<button class="btn pri" style="margin-top:14px" data-act="toLogin">Giriş yap</button>`}</section>`;
- if(live&&ISADMIN)h+=`<section class="card span12"><div class="ch"><h2>Erişimi olanlar</h2><span class="chip">${S.members.length} kişi</span></div><div>${S.members.map(m=>`<div class="mrow"><div><b>${esc(m.name||m.email)}</b><small>${esc(m.email)}${m.email===me?' · sen':''}</small></div><select class="inp" data-mrole="${esc(m.email)}" ${m.email===me?'disabled':''} aria-label="${esc(m.email)} yetkisi">${Object.entries(ROLES).map(([k,l])=>`<option value="${k}" ${m.role===k?'selected':''}>${l}</option>`).join('')}</select>${m.email===me?'<span></span>':`<button class="btn sm ghost" data-act="memDel" data-e="${esc(m.email)}" aria-label="${esc(m.email)} erişimini kaldır">${ic('trash',16)}</button>`}</div>`).join('')}</div>
+ if(live&&ISADMIN)h+=`<section class="card span12"><div class="ch"><h2>Erişimi olanlar</h2><span class="chip">${S.members.length} kişi</span></div><div>${S.members.map(m=>`<div class="mrow"><div><b>${esc(m.name||m.email)}</b><small>${esc(m.email)}${m.email===me?' · sen':''}</small><div style="margin-top:3px">${presText(m.email)}</div></div><select class="inp" data-mrole="${esc(m.email)}" ${m.email===me?'disabled':''} aria-label="${esc(m.email)} yetkisi">${Object.entries(ROLES).map(([k,l])=>`<option value="${k}" ${m.role===k?'selected':''}>${l}</option>`).join('')}</select>${m.email===me?'<span></span>':`<button class="btn sm ghost" data-act="memDel" data-e="${esc(m.email)}" aria-label="${esc(m.email)} erişimini kaldır">${ic('trash',16)}</button>`}</div>`).join('')}</div>
  <form id="memForm" class="madd"><input class="inp" name="email" type="email" autocomplete="off" placeholder="ornek@gmail.com" aria-label="Google e-postası" required><input class="inp" name="name" placeholder="Ad (isteğe bağlı)" aria-label="Ad"><select class="inp" name="role" aria-label="Yetki"><option value="viewer">İzleyici</option><option value="editor" selected>Düzenleyici</option><option value="admin">Yönetici</option></select><button class="btn pri" type="submit">${ic('plus',18)}Ekle</button></form>
  <p class="fine">İzleyici yalnızca görür ve PDF alır; Düzenleyici kayıt girer; Yönetici ayarları ve erişimi de yönetir. Kişi bu e-postanın Google hesabıyla giriş yapmalı. İzleyici olarak eklenen ortak, diğer ortakların bakiyelerini de görür.</p></section>`;
  h+=`<section class="card span12"><div class="ch"><h2>Yedek</h2></div><p class="mute" style="margin:0 0 14px">Tüm kayıtları JSON dosyası olarak indir; arşivlemek veya mali müşavire göndermek için.</p><button class="btn" data-act="backup">${ic('dl',18)}Yedek indir</button></section></div>`;
@@ -870,7 +885,36 @@ document.addEventListener('change',e=>{const t=e.target;
  if(t.dataset.per){const o={...(t.dataset.per==='P'?P:RP)};if(o.k==='m')o.m=t.value;else o.y=t.value;if(t.dataset.per==='P'){P=o;ls.set('mh-per',P)}else RP=o;dirty();return}
 });
 window.addEventListener('hashchange',route);
-function route(){const h=location.hash.slice(1);VIEW=VIEWS[h]?h:'panel';closeModal();window.scrollTo(0,0);dirty()}
+function route(){const h=location.hash.slice(1);VIEW=VIEWS[h]?h:'panel';closeModal();window.scrollTo(0,0);dirty();presenceSoon()}
+
+/* ---------- anlık kullanıcılar (yalnızca yönetici görür) ---------- */
+let PRES={},SKEW=0,PING_AT=0,PRES_TIMER=0,PSOON=0,PLOAD=0;
+const ACTIVE_MS=100000,AWAY_MS=15*60000;
+function deviceLabel(){const u=navigator.userAgent;const os=/iPhone/.test(u)?'iPhone':(/iPad/.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1))?'iPad':/Android/.test(u)?(/Mobile/.test(u)?'Android telefon':'Android tablet'):/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Bilgisayar';
+ let app='';try{if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)app=' · uygulama'}catch{}return os+app}
+async function presencePing(state){if(MODE!=='live'||!sb||!ROLE||!EMAIL)return;PING_AT=Date.now();
+ try{await q(sb.from('mh_presence').upsert({email:EMAIL,name:ME||null,view:(VIEWS[VIEW]||VIEWS.panel)[0],device:deviceLabel(),state:state||(document.visibilityState==='visible'?'active':'away')}))}catch{}}
+function presenceSoon(){clearTimeout(PSOON);PSOON=setTimeout(()=>presencePing(),800)}
+async function loadPresence(){if(MODE!=='live'||!sb)return;try{const rows=await q(sb.from('mh_presence').select('*'));PRES=Object.fromEntries(rows.map(r=>[r.email,r]));
+ const me=PRES[EMAIL];if(me&&PING_AT&&Date.now()-PING_AT<60000)SKEW=Date.parse(me.last_seen)-PING_AT;if(ISADMIN&&(VIEW==='panel'||VIEW==='ayarlar'))dirty();else chrome()}catch{}}
+function presenceLoadSoon(){clearTimeout(PLOAD);PLOAD=setTimeout(loadPresence,700)}
+function presStatus(email){const r=PRES[email];if(!r)return{k:'never'};const age=Math.max(0,Date.now()+SKEW-Date.parse(r.last_seen));
+ if(r.state==='active'&&age<ACTIVE_MS)return{k:'on',r,age};if(age<AWAY_MS)return{k:'away',r,age};return{k:'off',r,age}}
+function ago(ms){const m=Math.round(ms/60000);if(m<1)return'az önce';if(m<60)return m+' dk önce';const h=Math.round(m/60);if(h<24)return h+' sa önce';const d=Math.round(h/24);return d===1?'dün':d+' gün önce'}
+function presText(email){const s=presStatus(email);
+ if(s.k==='on')return `<span class="pst on"><i></i>Şu an aktif · ${esc(s.r.view||'')}${s.r.device?' · '+esc(s.r.device):''}</span>`;
+ if(s.k==='away')return `<span class="pst away"><i></i>Arka planda · ${ago(s.age)}</span>`;
+ if(s.k==='off')return `<span class="pst"><i></i>Son görülme ${ago(s.age)}</span>`;return `<span class="pst"><i></i>Henüz giriş yapmadı</span>`}
+const pname=r=>r.name||(S.members.find(m=>m.email===r.email)||{}).name||r.email;
+function activeList(){return Object.values(PRES).filter(r=>presStatus(r.email).k==='on').sort((a,b)=>a.email===EMAIL?-1:b.email===EMAIL?1:pname(a).localeCompare(pname(b),'tr'))}
+function presenceStrip(){if(MODE!=='live'||!ISADMIN)return'';const act=activeList(),away=Object.values(PRES).filter(r=>presStatus(r.email).k==='away');
+ const chip=(r,dim)=>`<span class="pchip ${dim?'dim':''}"><span class="av" style="width:32px;height:32px;font-size:11.5px;${dim?'background:var(--card);color:var(--mute)':''}">${esc(ini(pname(r)))}</span><span><b>${esc(pname(r))}${r.email===EMAIL?' (sen)':''}</b><small>${dim?'Arka planda · '+ago(presStatus(r.email).age):esc(r.view||'')+' · '+esc(r.device||'')}</small></span></span>`;
+ return `<section class="card span12 pstrip"><div class="ch" style="margin:0"><h2><span class="pst on"><i></i></span>Şu an uygulamada</h2><span class="chip">${act.length} kişi aktif</span><div class="r"><a class="lnk" href="#ayarlar">Tüm erişimler</a></div></div><div class="pchips">${act.map(r=>chip(r)).join('')}${away.map(r=>chip(r,1)).join('')}</div></section>`}
+function startPresence(){if(PRES_TIMER)return;presencePing('active').then(loadPresence);
+ PRES_TIMER=setInterval(()=>{if(document.visibilityState==='visible')presencePing('active')},45000);
+ setInterval(()=>{if(MODE==='live'&&ISADMIN&&document.visibilityState==='visible')loadPresence()},30000);
+ document.addEventListener('visibilitychange',()=>presencePing(document.visibilityState==='visible'?'active':'away'));
+ window.addEventListener('pagehide',()=>presencePing('away'))}
 
 /* ---------- giriş ve açılış ---------- */
 const LOGO=new Image();LOGO.onload=()=>{if(VIEW==='rapor')dirty()};LOGO.src='icons/logo-128.png';
@@ -882,7 +926,7 @@ function gate(){const g=$('#gate');
  else{g.hidden=true;g.innerHTML=''}}
 async function login(){if(!sb){toast('Bağlantı kurulamadı; sayfayı yenile');return}NOTE='';
  const{error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:'select_account'}}});if(error){NOTE='Giriş başlatılamadı: '+error.message;gate()}}
-async function logout(){try{await sb?.auth.signOut()}catch{}ROLE=null;EMAIL='';ME='';S=blank();MODE='login';document.body.classList.remove('ro');gate();dirty()}
+async function logout(){try{await presencePing('away')}catch{}try{await sb?.auth.signOut()}catch{}ROLE=null;EMAIL='';ME='';S=blank();MODE='login';document.body.classList.remove('ro');gate();dirty()}
 let ENTER=null;
 function enter(s){if(ENTER)return ENTER;return ENTER=(async()=>{try{
  EMAIL=(s.user?.email||'').toLowerCase();const md=s.user?.user_metadata||{};ME=md.full_name||md.name||EMAIL.split('@')[0];
@@ -891,9 +935,9 @@ function enter(s){if(ENTER)return ENTER;return ENTER=(async()=>{try{
  try{ROLE=await q(sb.rpc('mh_role'))}catch{ROLE=null}
  if(!ROLE){MODE='noaccess';gate();dirty();return}
  CANEDIT=ROLE!=='viewer';ISADMIN=ROLE==='admin';document.body.classList.toggle('ro',!CANEDIT);
- await loadAll();subscribeRT()}finally{ENTER=null}})()}
+ await loadAll();subscribeRT();startPresence()}finally{ENTER=null}})()}
 let RTC=null;
-function subscribeRT(){if(RTC||!sb)return;RTC=sb.channel('mh-sync');for(const t of['mh_settings','mh_recurring','mh_entries','mh_partners','mh_shares','mh_payments','mh_members'])RTC.on('postgres_changes',{event:'*',schema:'public',table:t},()=>reloadSoon());RTC.subscribe()}
+function subscribeRT(){if(RTC||!sb)return;RTC=sb.channel('mh-sync');for(const t of['mh_settings','mh_recurring','mh_entries','mh_partners','mh_shares','mh_payments','mh_members'])RTC.on('postgres_changes',{event:'*',schema:'public',table:t},()=>reloadSoon());if(ISADMIN)RTC.on('postgres_changes',{event:'*',schema:'public',table:'mh_presence'},()=>presenceLoadSoon());RTC.subscribe()}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reloadSoon()});
 async function memAdd(f){if(!ISADMIN)return;const d=Object.fromEntries(new FormData(f)),email=String(d.email||'').trim().toLowerCase();
  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){toast('Geçerli bir e-posta gir');return}
