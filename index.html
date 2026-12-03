@@ -539,7 +539,7 @@ let TRO=null;
 function trendObs(s,tm){if(TRO)TRO.disconnect();const draw=()=>drawTrend(s,tm);TRO=new ResizeObserver(draw);TRO.observe(s)}
 function drawTrend(s,tm){const c=C(),W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;const nar=W<520;
  const d=tm.map(m=>c.byM[m]||{m,inc:0,exp:0,ast:0,pIn:0,none:1});d.forEach((o,i)=>o.m=tm[i]);
- const nk=nice(Math.min(0,...d.map(o=>o.pIn)),Math.max(1,...d.map(o=>Math.max(o.inc,o.exp+o.ast,o.pIn)))),mx=nk.hi,mn=nk.lo;
+ const nk=nice(Math.min(0,...d.map(o=>o.pIn)),Math.max(1000,...d.map(o=>Math.max(o.inc,o.exp+o.ast,o.pIn)))),mx=nk.hi,mn=nk.lo;
  const pl=nar?38:54,pr=6,pt=10,pb=26,ih=H-pt-pb,iw=W-pl-pr,band=iw/d.length,bw=Math.max(3,Math.min(16,band*.3));
  const Y=v=>pt+(mx-v)/(mx-mn)*ih;let g='';
  for(let v=mn;v<=mx+nk.st/2;v+=nk.st){const y=Y(v);g+=`<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" stroke="var(--line)" ${Math.abs(v)<1e-6?'':'stroke-dasharray="3 4"'}/><text x="${pl-8}" y="${y+4}" text-anchor="end" font-size="11" fill="var(--mute)">${esc(CMP.format(v))}</text>`}
@@ -667,7 +667,7 @@ function pg1(ctx,R,i,n){const g=G(ctx),a=R.a;g.box(0,0,PW,PH,0,K.w);
 function pg2(ctx,R,i,n){const g=frame(ctx,R,i,n,'Aylık performans','Gelir, gider ve demirbaşın aylara göre dağılımı'),d=R.tm;
  g.box(18,106,559,268,18,K.paper);
  [['Gelir',K.lime],['Gider',K.ink],['Demirbaş',K.sun],['Kâr (dahil)',K.coral]].reduce((x,[l,c])=>{g.box(x,124,9,9,2,c);return x+14+g.t(l,x+14,132,{sz:8.5,c:K.mute})+16},34);
- if(d.length){const nk=nice(Math.min(0,...d.map(o=>o.pIn)),Math.max(1,...d.map(o=>Math.max(o.inc,o.exp+o.ast,o.pIn)))),mx=nk.hi,mn=nk.lo,x0=72,x1=562,y0=152,y1=340,Y=v=>y0+(mx-v)/(mx-mn)*(y1-y0),band=(x1-x0)/d.length,bw=Math.max(2.5,Math.min(13,band*.3));
+ if(d.length){const nk=nice(Math.min(0,...d.map(o=>o.pIn)),Math.max(1000,...d.map(o=>Math.max(o.inc,o.exp+o.ast,o.pIn)))),mx=nk.hi,mn=nk.lo,x0=72,x1=562,y0=152,y1=340,Y=v=>y0+(mx-v)/(mx-mn)*(y1-y0),band=(x1-x0)/d.length,bw=Math.max(2.5,Math.min(13,band*.3));
   for(let v=mn;v<=mx+nk.st/2;v+=nk.st){g.ln(x0,Y(v),x1,Y(v),K.line,1,Math.abs(v)<1e-6?null:[2,3]);g.t(cmpk(v),x0-8,Y(v)+3,{sz:8,c:K.mute,al:'right'})}
   if(mn<0)g.ln(x0,Y(0),x1,Y(0),K.mute,.8);
   const pts=[];d.forEach((o,k)=>{const cx=x0+band*k+band/2;if(o.inc>0)g.box(cx-bw-1,Y(o.inc),bw,Y(0)-Y(o.inc),3,K.lime);if(o.exp>0)g.box(cx+1,Y(o.exp),bw,Y(0)-Y(o.exp),3,K.ink);if(o.ast>0)g.box(cx+1,Y(o.exp+o.ast),bw,Y(o.exp)-Y(o.exp+o.ast)-1,3,K.sun);
