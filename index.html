@@ -285,6 +285,10 @@ body.ro :is([data-act=quick],[data-act=entry],[data-act=asset],[data-act=partner
 @media (max-width:640px){.pchips{flex-wrap:nowrap;overflow-x:auto;margin-inline:-16px;padding:0 16px 4px}.pchip{flex:none}}
 .pslim{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:13px;padding:2px 4px}.pslim .lnk{margin-left:auto;font-size:13px}
 
+.me .mewho{min-width:0;flex:1}.me .meout{flex:none;width:38px;height:38px;min-height:38px;padding:0;background:#ffffff10;color:#d9dadc;border:0}.me .meout:hover{background:#c8361c;color:#fff}
+.mav{width:40px;height:40px;flex:none;border-radius:50%;border:0;background:var(--sun);color:#16171a;font-weight:800;font-size:14px;cursor:pointer}
+.acctb{display:flex;gap:10px;margin-top:18px}.acctb .btn{flex:1;justify-content:center}
+
 /* duyarlı */
 @media (max-width:1180px){.span3{grid-column:span 6}.span4,.span5,.span6,.span7,.span8{grid-column:1/-1}}
 @media (max-width:1023px){
@@ -337,10 +341,10 @@ body.ro :is([data-act=quick],[data-act=entry],[data-act=asset],[data-act=partner
   <div class="plist" id="plist"></div>
   <div class="sh" id="aHead" hidden>Şu an aktif</div>
   <div id="alist"></div>
-  <div class="me"><span class="av" id="meAv">·</span><div><b id="meName">Hesabın</b><small id="meSub">Bağlanıyor…</small></div></div>
+  <div class="me"><span class="av" id="meAv">·</span><div class="mewho"><b id="meName">Hesabın</b><small id="meSub">Bağlanıyor…</small></div><button class="btn ico meout" id="meOut" data-act="logout" aria-label="Çıkış yap" title="Çıkış yap" hidden></button></div>
  </div></aside>
  <div class="mainw">
-  <div class="mtop"><span class="mark" id="mMark">M</span><b id="mName">Şirket</b><a class="btn ico" href="#ayarlar" aria-label="Ayarlar" id="mSet"></a></div>
+  <div class="mtop"><span class="mark" id="mMark">M</span><b id="mName">Şirket</b><a class="btn ico" href="#ayarlar" aria-label="Ayarlar" id="mSet"></a><button class="mav" id="mMe" data-act="acct" aria-label="Hesap ve çıkış" hidden></button></div>
   <div id="banner"></div>
   <header class="top" id="top"></header>
   <main id="main"><div class="skel">Veriler yükleniyor…</div></main>
@@ -377,7 +381,7 @@ const pfg=p=>pcol(p)==='#16171a'?'#fff':'#16171a';
 const byOrder=(a,b)=>num(a.order)-num(b.order)||String(a.name).localeCompare(String(b.name),'tr');
 const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 const ss={get(k){try{return sessionStorage.getItem(k)}catch{return null}},set(k,v){try{sessionStorage.setItem(k,v)}catch{}}};
-const IC={undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',grid:'<rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/>',
+const IC={out:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',grid:'<rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/>',
 cal:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
 box:'<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/>',
 users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.8a3.3 3.3 0 0 1 0 6.4M18 14.8c1.9.7 3 2.4 3.5 5.2"/>',
@@ -539,6 +543,7 @@ function render(){
 function chrome(){const s=S.settings||{},name=s.name||'Şirket Muhasebesi',on=MODE==='live'||MODE==='demo',pend=on?pending():[],late=pend.filter(o=>isLate(o.m));
  $('#bName').textContent=name;$('#mName').textContent=name;for(const id of['#bMark','#mMark']){const el=$(id);if(!el.firstElementChild)el.innerHTML='<img src="icons/logo-128.png" alt="">'}
  $('#mSet').innerHTML=ic('set');
+ {const lv=MODE==='live',mo=$('#meOut'),mm=$('#mMe');if(mo){mo.hidden=!lv;if(!mo.firstChild)mo.innerHTML=ic('out',18)}if(mm){mm.hidden=!lv;mm.textContent=ini(ME||EMAIL||'?')}}
  const link=(k,tab)=>{const[l,i]=VIEWS[k];const cnt=k==='aylik'&&late.length?`<span class="cnt">${late.length}</span>`:'';
   return `<a href="#${k}" ${VIEW===k?'aria-current="page"':''}>${ic(i,tab?22:20)}<span class="lbl">${tab&&k==='aylik'?'Aylık':tab&&k==='rapor'?'Rapor':l}</span>${cnt}</a>`};
  $('#nav').innerHTML=Object.keys(VIEWS).map(k=>link(k)).join('');
@@ -830,7 +835,7 @@ function vAyarlar(){const s=S.settings||{},live=MODE==='live',ro=live&&!ISADMIN,
  <div class="field"><label for="sDay">Hatırlatma günü</label><input class="inp" id="sDay" name="rday" type="number" min="1" max="28" inputmode="numeric" value="${esc(num(s.rday)||1)}"><span class="help">Geçen ayın verisi her ayın bu gününden itibaren “eksik” sayılır.</span></div></div>
  <p class="err" id="sErr"></p><button class="btn pri" type="submit">${ic('check',18)}Kaydet</button></fieldset></form></section>
  <section class="card span5"><div class="ch"><h2>Hesap</h2></div><div class="sum"><div><span>Giriş yapan</span><b>${esc(ME||'—')}</b></div><div><span>E-posta</span><b style="overflow-wrap:anywhere;white-space:normal;text-align:right">${esc(me||'—')}</b></div><div><span>Yetki</span><b>${live?esc(ROLES[ROLE]||'—'):'Örnek mod'}</b></div><div><span>Kayıt yeri</span><b>${live?'Supabase (nur-takip)':'Kaydedilmiyor'}</b></div></div>
- <p class="fine">Girişler Google hesabıyla yapılır. Yalnızca “Erişimi olanlar” listesindeki e-postalar şirket verilerini görebilir; her değişiklik kimin yaptığıyla birlikte kayda geçer.</p>${live?`<button class="btn" style="margin-top:14px" data-act="logout">Çıkış yap</button>`:`<button class="btn pri" style="margin-top:14px" data-act="toLogin">Giriş yap</button>`}</section>`;
+ <p class="fine">Girişler Google hesabıyla yapılır. Yalnızca “Erişimi olanlar” listesindeki e-postalar şirket verilerini görebilir; her değişiklik kimin yaptığıyla birlikte kayda geçer.</p>${live?`<button class="btn dang" style="margin-top:14px" data-act="logout">${ic('out',18)}Çıkış yap</button>`:`<button class="btn pri" style="margin-top:14px" data-act="toLogin">Giriş yap</button>`}</section>`;
  if(live&&ISADMIN)h+=`<section class="card span12"><div class="ch"><h2>Erişimi olanlar</h2><span class="chip">${S.members.length} kişi</span></div><div>${S.members.map(m=>`<div class="mrow"><div><b>${esc(m.name||m.email)}</b><small>${esc(m.email)}${m.email===me?' · sen':''}</small><div style="margin-top:3px">${presText(m.email)}</div></div><select class="inp" data-mrole="${esc(m.email)}" ${m.email===me?'disabled':''} aria-label="${esc(m.email)} yetkisi">${Object.entries(ROLES).map(([k,l])=>`<option value="${k}" ${m.role===k?'selected':''}>${l}</option>`).join('')}</select><select class="inp" data-mlink="${esc(m.email)}" aria-label="${esc(m.email)} bağlı ortak"><option value="">Ortak bağlı değil</option>${Object.values(S.partners).sort(byOrder).map(p=>`<option value="${esc(p.id)}" ${p.email===m.email?'selected':''}>${esc(p.name)}${p.email&&p.email!==m.email?' (başka hesapta)':''}</option>`).join('')}</select>${m.email===me?'<span></span>':`<button class="btn sm ghost" data-act="memDel" data-e="${esc(m.email)}" aria-label="${esc(m.email)} erişimini kaldır">${ic('trash',16)}</button>`}</div>`).join('')}</div>
  <form id="memForm" class="madd"><input class="inp" name="email" type="email" autocomplete="off" placeholder="ornek@gmail.com" aria-label="Google e-postası" required><input class="inp" name="name" placeholder="Ad (isteğe bağlı)" aria-label="Ad"><select class="inp" name="role" aria-label="Yetki"><option value="viewer">İzleyici</option><option value="editor" selected>Düzenleyici</option><option value="admin">Yönetici</option></select><button class="btn pri" type="submit">${ic('plus',18)}Ekle</button></form>
  <p class="fine">İzleyici yalnızca görür ve PDF alır; Düzenleyici kayıt girer; Yönetici ayarları, erişimi ve ortak ödemelerini yönetir. Bir hesabı ortakla eşleştirirsen o kişi yalnızca <b>kendi</b> pay oranını, hak edişini ve ödemelerini görür. Ortakla eşleşmeyen İzleyici ve Düzenleyiciler ortak bilgilerini hiç görmez. Kişi bu e-postanın Google hesabıyla giriş yapmalı.</p></section>`;
@@ -934,7 +939,7 @@ function askClear(m,k,old){const it=S.items[k];confirmDel('Tutar silinsin mi?',`
 function setMonthVal(m,iid,n){const v={...(S.months[m]?.v||{})};if(n===null)delete v[iid];else v[iid]=n;put('months',m,{v,at:Date.now()})}
 const A={
  close:closeModal,quick:()=>guard()&&mQuick(),
- login:()=>login(),logout:()=>logout(),memDel:el=>memDel(el.dataset.e),undel:el=>undel(el.dataset.a,el),trashAll:()=>{TRASH.all=true;trashPaint()},
+ login:()=>login(),logout:()=>{closeModal();logout()},acct:()=>mAccount(),goSet:()=>{closeModal();location.hash='#ayarlar'},memDel:el=>memDel(el.dataset.e),undel:el=>undel(el.dataset.a,el),trashAll:()=>{TRASH.all=true;trashPaint()},
  toLogin:()=>{MODE=EMAIL&&!ROLE?'noaccess':'login';S=blank();gate();dirty()},
  demo:()=>{MODE='demo';D=D||demoData();S=D;CANEDIT=true;ISADMIN=true;document.body.classList.remove('ro','nadm');setFmt();gate();location.hash='#panel';dirty()},
 
@@ -1025,6 +1030,7 @@ function gate(){const g=$('#gate');
  else{g.hidden=true;g.innerHTML=''}}
 async function login(){if(!sb){toast('Bağlantı kurulamadı; sayfayı yenile');return}NOTE='';
  const{error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:'select_account'}}});if(error){NOTE='Giriş başlatılamadı: '+error.message;gate()}}
+function mAccount(){modal('Hesap',`<div class="sum"><div><span>Giriş yapan</span><b>${esc(ME||'—')}</b></div><div><span>E-posta</span><b style="overflow-wrap:anywhere;white-space:normal;text-align:right">${esc(EMAIL||'—')}</b></div><div><span>Yetki</span><b>${esc(ROLES[ROLE]||'—')}</b></div></div><div class="acctb"><button type="button" class="btn" data-act="goSet">${ic('set',18)}Ayarlar</button><button type="button" class="btn dang" data-act="logout">${ic('out',18)}Çıkış yap</button></div>`,{noForm:true})}
 async function logout(){try{await presencePing('away')}catch{}try{await sb?.auth.signOut()}catch{}ROLE=null;EMAIL='';ME='';S=blank();MODE='login';document.body.classList.remove('ro','nadm');gate();dirty()}
 let ENTER=null;
 function enter(s){if(ENTER)return ENTER;return ENTER=(async()=>{try{
