@@ -924,6 +924,7 @@ function toast(t,act){const b=$('#toast'),d=document.createElement('div');d.clas
  b.append(d);setTimeout(()=>d.remove(),act?10000:3200)}
 
 /* ---------- olaylar ---------- */
+function askClear(m,k,old){const it=S.items[k];confirmDel('Tutar silinsin mi?',`<b>${esc(it?.name||'Kalem')}</b><span>${it?.type==='in'?'Gelir':'Gider'} · ${esc(mLabel(m))} · ${money(old)}</span>`,()=>{setMonthVal(m,k,null);toast((it?.name||'Tutar')+' silindi',{label:'Geri al',fn:()=>setMonthVal(m,k,old)})})}
 function setMonthVal(m,iid,n){const v={...(S.months[m]?.v||{})};if(n===null)delete v[iid];else v[iid]=n;put('months',m,{v,at:Date.now()})}
 const A={
  close:closeModal,quick:()=>guard()&&mQuick(),
@@ -934,7 +935,7 @@ const A={
  goMonth:el=>{closeModal();SELM=el.dataset.m;if(location.hash==='#aylik'){dirty()}else location.hash='#aylik';setTimeout(()=>{const i=[...document.querySelectorAll('[data-mi]')].find(x=>!x.value);if(i&&matchMedia('(min-width:641px)').matches)i.focus();else if(i)i.scrollIntoView({block:'center'})},80)},
  pickM:el=>{SELM=el.dataset.m;dirty()},mstep:el=>{SELM=addM(SELM,+el.dataset.n);dirty()},
  same:el=>{const pv=S.months[addM(SELM,-1)]?.v||{};setMonthVal(SELM,el.dataset.i,num(pv[el.dataset.i]))},
- clr:el=>{const id=el.dataset.i,m=SELM,old=S.months[m]?.v?.[id];setMonthVal(m,id,null);if(has(old))toast('Tutar temizlendi',{label:'Geri al',fn:()=>setMonthVal(m,id,old)})},
+ clr:el=>{const id=el.dataset.i,m=SELM,old=S.months[m]?.v?.[id];if(!has(old))return;askClear(m,id,old)},
  nextMiss:()=>{const i=document.querySelector('.irow.miss [data-mi]');if(i){const d=i.closest('details');if(d&&!d.open)d.open=true;i.scrollIntoView({block:'center'});i.focus({preventScroll:true})}},
  onlyMiss:()=>{ONLYMISS=!ONLYMISS;dirty()},
  fillPrev:()=>{const c=C(),v={...(S.months[SELM]?.v||{})},pv=S.months[addM(SELM,-1)]?.v||{};let n=0;for(const it of c.items){if(it.start<=SELM&&(!it.end||SELM<=it.end)&&!has(v[it.id])&&has(pv[it.id])){v[it.id]=num(pv[it.id]);n++}}
@@ -970,7 +971,7 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
  if(f.id==='setForm'){const d=Object.fromEntries(new FormData(f)),t=parseMoney(d.tax||'0');if(!d.name.trim()){$('#sErr').textContent='Şirket adı gerekli.';return}if(Number.isNaN(t)||t<0||t>100){$('#sErr').textContent='Oranı 0–100 arası gir.';return}
   putSettings({...(S.settings||{}),name:d.name.trim(),cur:d.cur,start:d.start_y+'-'+d.start_m,dist:DIST[d.dist]?d.dist:'in',tax:t||0,rday:Math.max(1,Math.min(28,parseInt(d.rday,10)||1))});toast(MODE==='live'?'Ayarlar kaydedildi':'Örnekte uygulandı (kaydedilmez)')}});
 document.addEventListener('change',e=>{const t=e.target;
- if(t.dataset.mi){if(!CANEDIT)return;const n=parseMoney(t.value);if(Number.isNaN(n)){t.classList.add('bad');toast('Tutar anlaşılamadı: örn. 12.500 veya 12500,50');return}t.classList.remove('bad');const cur=S.months[SELM]?.v?.[t.dataset.mi];if((n===null&&!has(cur))||n===cur)return;const m=SELM,k=t.dataset.mi;setMonthVal(m,k,n);if(n===null)toast((S.items[k]?.name||'Tutar')+' silindi',{label:'Geri al',fn:()=>setMonthVal(m,k,cur)});return}
+ if(t.dataset.mi){if(!CANEDIT)return;const n=parseMoney(t.value);if(Number.isNaN(n)){t.classList.add('bad');toast('Tutar anlaşılamadı: örn. 12.500 veya 12500,50');return}t.classList.remove('bad');const cur=S.months[SELM]?.v?.[t.dataset.mi];if((n===null&&!has(cur))||n===cur)return;const m=SELM,k=t.dataset.mi;if(n===null){t.value=fmtIn(cur);askClear(m,k,cur);return}setMonthVal(m,k,n);return}
  if(t.dataset.mrole){memRole(t);return}
  if(t.dataset.mlink){memLink(t);return}
  if(t.dataset.per){const w=t.dataset.per,o={...(w==='P'?P:w==='OP'?OPP:RP)};if(o.k==='m')o.m=t.value;else o.y=t.value;setPer(w,o);return}
