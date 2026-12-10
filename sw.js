@@ -1,7 +1,7 @@
 // Şirket Muhasebesi — service worker.
 // Her dosya önce internetten alınır (her zaman güncel sürüm); bağlantı yoksa son kaydedilen kopya açılır.
 // Veritabanı (Supabase) ve Google istekleri bu dosyadan geçmez, önbelleğe alınmaz.
-const CACHE = 'muhasebe-v15';
+const CACHE = 'muhasebe-v16';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-192.png', './icons/maskable-512.png', './icons/apple-touch-icon.png', './icons/logo-128.png', './icons/favicon-64.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).catch(() => {}).then(() => self.skipWaiting()));
