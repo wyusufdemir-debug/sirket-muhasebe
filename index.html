@@ -434,6 +434,12 @@ function del(col,id){const old=S[col][id];const n={...S[col]};delete n[id];S[col
 function putSettings(d){S.settings={...d};setFmt();dirty();if(MODE!=='live')return;
  q(sb.from('mh_settings').upsert({id:1,company_name:d.name,currency:d.cur,start_month:d.start?m1(d.start):null,profit_basis:{in:'net',ex:'operating',am:'amortized'}[d.dist]||'net',distribute_pct:Math.max(0,Math.min(100,100-num(d.tax))),reminder_day:Math.max(1,Math.min(28,num(d.rday)||1))})).catch(werr).finally(reloadSoon)}
 function delUndo(col,id,label){const old=del(col,id);if(!old)return;toast(label+' silindi',{label:'Geri al',fn:()=>put(col,id,old)})}
+let BGP=false;
+function editing(){const m=$('#main');if(!m)return false;const a=document.activeElement;if(a&&m.contains(a)&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return true;
+ return [...m.querySelectorAll('input:not([type=radio]):not([type=checkbox]):not([type=hidden]):not([type=file]),textarea')].some(x=>x.value!==x.defaultValue)}
+function bgDirty(){if(editing()){BGP=true;CC=null;chrome();return}BGP=false;dirty()}
+const bgFlush=()=>setTimeout(()=>{if(BGP&&!editing()){BGP=false;dirty()}},300);
+document.addEventListener('focusout',bgFlush);document.addEventListener('submit',bgFlush,true);window.addEventListener('hashchange',()=>{BGP=false});
 let RT=0;function reloadSoon(){if(MODE!=='live')return;clearTimeout(RT);RT=setTimeout(loadAll,450)}
 async function all(t){let out=[];for(let f=0;;f+=1000){const d=await q(sb.from(t).select('*').range(f,f+999));out=out.concat(d);if(d.length<1000)return out}}
 async function loadAll(){if(!sb||!ROLE)return;try{
@@ -449,7 +455,7 @@ async function loadAll(){if(!sb||!ROLE)return;try{
   const p={id:r.id,name:r.name,role:r.type,color:num(r.color),order:num(r.sort),active:r.active!==false,shares,email:(r.email||'').toLowerCase()};p.share=shareAt(p,cm);N.partners[r.id]=p}
  for(const r of py)N.payments[r.id]={id:r.id,pid:r.partner_id,date:r.pay_date,amount:num(r.amount),dir:r.direction,note:r.note||'',per:r.period_month?ym(r.period_month):''};
  N.members=mb.map(m=>({email:m.email,role:m.role,name:m.name||''})).sort((a,b)=>a.email.localeCompare(b.email));
- const first=MODE!=='live';S=N;MODE='live';NOTE='';setFmt();dirty();if(first)maybeAsk()
+ const first=MODE!=='live';S=N;MODE='live';NOTE='';setFmt();if(first)dirty();else bgDirty();if(first)maybeAsk()
 }catch(e){NOTE='Veriler alınamadı: '+(e?.message||e);if(MODE==='live')toast(NOTE);else dirty()}}
 
 
@@ -988,7 +994,7 @@ async function presencePing(state){if(MODE!=='live'||!sb||!ROLE||!EMAIL)return;P
  try{await q(sb.from('mh_presence').upsert({email:EMAIL,name:ME||null,view:(VIEWS[VIEW]||VIEWS.panel)[0],device:deviceLabel(),state:state||(document.visibilityState==='visible'?'active':'away')}))}catch{}}
 function presenceSoon(){clearTimeout(PSOON);PSOON=setTimeout(()=>presencePing(),800)}
 async function loadPresence(){if(MODE!=='live'||!sb)return;try{const rows=await q(sb.from('mh_presence').select('*'));PRES=Object.fromEntries(rows.map(r=>[r.email,r]));
- const me=PRES[EMAIL];if(me&&PING_AT&&Date.now()-PING_AT<60000)SKEW=Date.parse(me.last_seen)-PING_AT;if(ISADMIN&&(VIEW==='panel'||VIEW==='ayarlar'))dirty();else chrome()}catch{}}
+ const me=PRES[EMAIL];if(me&&PING_AT&&Date.now()-PING_AT<60000)SKEW=Date.parse(me.last_seen)-PING_AT;if(ISADMIN&&(VIEW==='panel'||VIEW==='ayarlar'))bgDirty();else chrome()}catch{}}
 function presenceLoadSoon(){clearTimeout(PLOAD);PLOAD=setTimeout(loadPresence,700)}
 function presStatus(email){const r=PRES[email];if(!r)return{k:'never'};const age=Math.max(0,Date.now()+SKEW-Date.parse(r.last_seen));
  if(r.state==='active'&&age<ACTIVE_MS)return{k:'on',r,age};if(age<AWAY_MS)return{k:'away',r,age};return{k:'off',r,age}}
