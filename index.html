@@ -248,6 +248,10 @@ table.dist{min-width:640px}table.dist tr.skip td{opacity:.55}table.dist small{fo
 @media (max-width:640px){.prow2{grid-template-columns:auto minmax(0,1fr)}.prow2 .money{grid-column:1/-1}}
 .pn .acc{display:block;font-size:11.5px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pn .acc.on{color:var(--pos)}
 body.nadm :is([data-act=partner],[data-act=pay],[data-act=payMonth],[data-act=delPay]){display:none!important}
+.btn.dang{background:#c8361c;color:#fff;border-color:transparent}.btn.dang:hover{filter:brightness(1.08)}
+.delsum{border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;gap:3px}.delsum b{font-size:16px}.delsum span{color:var(--mute);font-size:13.5px}
+.trow{display:grid;grid-template-columns:86px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}.trow:first-child{border-top:0;padding-top:2px}.trow .chip{justify-self:start}.tmain{display:grid;gap:2px;min-width:0}.tmain b,.tmain small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tmain small{font-size:12.5px;color:var(--mute)}
+@media (max-width:640px){.trow{grid-template-columns:minmax(0,1fr) auto}.trow .chip{grid-column:1/-1}.tmain small{white-space:normal}}
 /* giriş kapısı */
 .gate{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:max(20px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom));overflow:auto;background:radial-gradient(900px 520px at 105% -8%,var(--g1),transparent 62%),radial-gradient(760px 520px at -12% 108%,var(--g2),transparent 60%),var(--bg)}
 .gate[hidden]{display:none}
@@ -373,7 +377,7 @@ const pfg=p=>pcol(p)==='#16171a'?'#fff':'#16171a';
 const byOrder=(a,b)=>num(a.order)-num(b.order)||String(a.name).localeCompare(String(b.name),'tr');
 const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 const ss={get(k){try{return sessionStorage.getItem(k)}catch{return null}},set(k,v){try{sessionStorage.setItem(k,v)}catch{}}};
-const IC={grid:'<rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/>',
+const IC={undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',grid:'<rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/>',
 cal:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
 box:'<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/>',
 users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.8a3.3 3.3 0 0 1 0 6.4M18 14.8c1.9.7 3 2.4 3.5 5.2"/>',
@@ -402,7 +406,7 @@ function parseMoney(s){s=String(s??'').trim().replace(/[₺$€\s]/g,'').replace
 const COLS=['items','months','entries','assets','partners','payments'];
 const blank=()=>({settings:null,items:{},months:{},entries:{},assets:{},partners:{},payments:{},members:[]});
 const SB_URL='https://pgkoackeueinxkfyoikd.supabase.co',SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBna29hY2tldWVpbnhrZnlvaWtkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5ODYyOTksImV4cCI6MjExMTU2MjI5OX0._z0RzX9NksVvKSR4FWb_lhgAbtzKupvDcWiIAaVXvuM';
-let D=null,S=blank(),MODE='loading',NOTE='',sb=null,ROLE=null,EMAIL='',ME='',CANEDIT=false,ISADMIN=false;const ACCESS=true;
+let D=null,S=blank(),MODE='loading',NOTE='',sb=null,ROLE=null,EMAIL='',ME='',CANEDIT=false,ISADMIN=false;const ACCESS=true,HAS_TRASH=true;
 const TB={items:'mh_recurring',entries:'mh_entries',assets:'mh_entries',partners:'mh_partners',payments:'mh_payments'};
 const ROLES={admin:'Yönetici',editor:'Düzenleyici',viewer:'İzleyici'};
 const werr=e=>{toast('Kaydedilemedi'+(e?.code==='42501'?': bu işlem için yetkin yok':e?.code==='23503'?': bağlı kayıtlar var':e?.message?': '+e.message:''));reloadSoon()};
@@ -824,6 +828,7 @@ function vAyarlar(){const s=S.settings||{},live=MODE==='live',ro=live&&!ISADMIN,
  if(live&&ISADMIN)h+=`<section class="card span12"><div class="ch"><h2>Erişimi olanlar</h2><span class="chip">${S.members.length} kişi</span></div><div>${S.members.map(m=>`<div class="mrow"><div><b>${esc(m.name||m.email)}</b><small>${esc(m.email)}${m.email===me?' · sen':''}</small><div style="margin-top:3px">${presText(m.email)}</div></div><select class="inp" data-mrole="${esc(m.email)}" ${m.email===me?'disabled':''} aria-label="${esc(m.email)} yetkisi">${Object.entries(ROLES).map(([k,l])=>`<option value="${k}" ${m.role===k?'selected':''}>${l}</option>`).join('')}</select><select class="inp" data-mlink="${esc(m.email)}" aria-label="${esc(m.email)} bağlı ortak"><option value="">Ortak bağlı değil</option>${Object.values(S.partners).sort(byOrder).map(p=>`<option value="${esc(p.id)}" ${p.email===m.email?'selected':''}>${esc(p.name)}${p.email&&p.email!==m.email?' (başka hesapta)':''}</option>`).join('')}</select>${m.email===me?'<span></span>':`<button class="btn sm ghost" data-act="memDel" data-e="${esc(m.email)}" aria-label="${esc(m.email)} erişimini kaldır">${ic('trash',16)}</button>`}</div>`).join('')}</div>
  <form id="memForm" class="madd"><input class="inp" name="email" type="email" autocomplete="off" placeholder="ornek@gmail.com" aria-label="Google e-postası" required><input class="inp" name="name" placeholder="Ad (isteğe bağlı)" aria-label="Ad"><select class="inp" name="role" aria-label="Yetki"><option value="viewer">İzleyici</option><option value="editor" selected>Düzenleyici</option><option value="admin">Yönetici</option></select><button class="btn pri" type="submit">${ic('plus',18)}Ekle</button></form>
  <p class="fine">İzleyici yalnızca görür ve PDF alır; Düzenleyici kayıt girer; Yönetici ayarları, erişimi ve ortak ödemelerini yönetir. Bir hesabı ortakla eşleştirirsen o kişi yalnızca <b>kendi</b> pay oranını, hak edişini ve ödemelerini görür. Ortakla eşleşmeyen İzleyici ve Düzenleyiciler ortak bilgilerini hiç görmez. Kişi bu e-postanın Google hesabıyla giriş yapmalı.</p></section>`;
+ if(live&&ISADMIN){h+=`<section class="card span12"><div class="ch"><h2>Silinenler</h2><span class="chip">son 90 gün</span></div><p class="mute" style="margin:0 0 12px">Silinen kayıtlar, ödemeler, kişiler ve temizlenen aylık tutarlar burada durur; kimin ne zaman sildiği görünür ve tek dokunuşla geri yüklenir.</p><div id="trash">${trashHTML()}</div></section>`;setTimeout(()=>loadTrash(false),0)}
  h+=`<section class="card span12"><div class="ch"><h2>Yedek</h2></div><p class="mute" style="margin:0 0 14px">Tüm kayıtları JSON dosyası olarak indir; arşivlemek veya mali müşavire göndermek için.</p><button class="btn" data-act="backup">${ic('dl',18)}Yedek indir</button></section></div>`;
  return{top,body:h}}
 
@@ -832,8 +837,10 @@ function mPick(name,val){const[y,m]=(val||curM()).split('-'),cy=+curM().slice(0,
 
 /* ---------- modal ---------- */
 let MSUB=null;
-function modal(title,body,o={}){const m=$('#modal');m.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="mh"><h3 id="mt">${esc(title)}</h3><button type="button" class="x" data-act="close" aria-label="Kapat">${ic('x')}</button></div>${o.noForm?body:`<form id="mf" novalidate>${body}<p class="err" id="merr"></p><div class="mfoot">${o.extra||''}<button type="button" class="btn ghost" data-act="close">Vazgeç</button><button class="btn pri" type="submit">${esc(o.ok||'Kaydet')}</button></div></form>`}</div>`;
- m.hidden=false;MSUB=o.submit||null;o.open&&o.open(m);setTimeout(()=>{const f=m.querySelector('[autofocus]')||m.querySelector('.sheet input:not([type=radio]):not([type=hidden]),.sheet select');f&&f.focus()},40)}
+function modal(title,body,o={}){const m=$('#modal');m.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="mh"><h3 id="mt">${esc(title)}</h3><button type="button" class="x" data-act="close" aria-label="Kapat">${ic('x')}</button></div>${o.noForm?body:`<form id="mf" novalidate>${body}<p class="err" id="merr"></p><div class="mfoot">${o.extra||''}<button type="button" class="btn ghost" data-act="close">Vazgeç</button><button class="btn ${o.danger?'dang':'pri'}" type="submit">${esc(o.ok||'Kaydet')}</button></div></form>`}</div>`;
+ m.hidden=false;MSUB=o.submit||null;o.open&&o.open(m);setTimeout(()=>{const f=(o.danger&&m.querySelector('.mfoot .ghost'))||m.querySelector('[autofocus]')||m.querySelector('.sheet input:not([type=radio]):not([type=hidden]),.sheet select');f&&f.focus()},40)}
+const delNote=()=>HAS_TRASH?(ISADMIN?'Yanlışlıkla silersen <b>Ayarlar → Silinenler</b> bölümünden 90 gün içinde geri yükleyebilirsin.':'Yanlışlıkla silersen yönetici 90 gün içinde geri yükleyebilir.'):'Silindikten sonra birkaç saniye “Geri al” ile kurtarabilirsin.';
+function confirmDel(title,sum,fn){modal(title,`<div class="delsum">${sum}</div><p class="fine" style="margin:12px 0 0">${delNote()}</p>`,{ok:'Sil',danger:true,submit:()=>{fn()}})}
 function closeModal(){$('#modal').hidden=true;$('#modal').innerHTML='';MSUB=null}
 const merr=t=>{const e=$('#merr');if(e)e.textContent=t;return false};
 const rseg=(name,opts,val)=>`<div class="rseg">${opts.map(([v,l])=>`<label><input type="radio" name="${name}" value="${v}" ${v===val?'checked':''}><span>${l}</span></label>`).join('')}</div>`;
@@ -914,13 +921,13 @@ function mQuick(){modal('Yeni kayıt',`<div class="qk"><button data-act="goMonth
 
 /* ---------- toast ---------- */
 function toast(t,act){const b=$('#toast'),d=document.createElement('div');d.className='tst';d.innerHTML=`<span>${esc(t)}</span>`;if(act){const x=document.createElement('button');x.textContent=act.label;x.onclick=()=>{act.fn();d.remove()};d.append(x)}
- b.append(d);setTimeout(()=>d.remove(),act?6500:3200)}
+ b.append(d);setTimeout(()=>d.remove(),act?10000:3200)}
 
 /* ---------- olaylar ---------- */
 function setMonthVal(m,iid,n){const v={...(S.months[m]?.v||{})};if(n===null)delete v[iid];else v[iid]=n;put('months',m,{v,at:Date.now()})}
 const A={
  close:closeModal,quick:()=>guard()&&mQuick(),
- login:()=>login(),logout:()=>logout(),memDel:el=>memDel(el.dataset.e),
+ login:()=>login(),logout:()=>logout(),memDel:el=>memDel(el.dataset.e),undel:el=>undel(el.dataset.a,el),trashAll:()=>{TRASH.all=true;trashPaint()},
  toLogin:()=>{MODE=EMAIL&&!ROLE?'noaccess':'login';S=blank();gate();dirty()},
  demo:()=>{MODE='demo';D=D||demoData();S=D;CANEDIT=true;ISADMIN=true;document.body.classList.remove('ro','nadm');setFmt();gate();location.hash='#panel';dirty()},
 
@@ -935,13 +942,13 @@ const A={
  entry:el=>{closeModal();guard()&&mEntry(el.dataset.id)},asset:el=>{closeModal();guard()&&mAsset(el.dataset.id)},
  partner:el=>{closeModal();guard()&&mPartner(el.dataset.id)},pay:el=>{closeModal();if(!Object.keys(S.partners).length){toast('Önce ortak veya hissedar ekle');return}guard()&&mPay(el.dataset.id,el.dataset.pid,el.dataset.pm)},payMonth:el=>{closeModal();guard()&&mPayMonth(el.dataset.m)},
  items:()=>guard()&&mItems(),item:el=>mItem(el.dataset.id,el.dataset.type),
- arch:el=>{const it=S.items[el.dataset.id];if(!it)return;const end=addM(SELM||curM(),-1);if(end<it.start){const used=Object.values(S.months).some(x=>has(x.v?.[it.id]));if(!used){del('items',it.id);toast('Kalem silindi');mItems();return}}
+ arch:el=>{const it=S.items[el.dataset.id];if(!it)return;const end=addM(SELM||curM(),-1);if(end<it.start){const used=Object.values(S.months).some(x=>has(x.v?.[it.id]));if(!used){const old=del('items',it.id);toast('Kalem silindi',old?{label:'Geri al',fn:()=>put('items',it.id,old)}:undefined);mItems();return}}
   put('items',it.id,{...it,end:end<it.start?it.start:end});toast(`${it.name} ${mLabel(addM(end<it.start?it.start:end,1))} itibarıyla sorulmayacak`);mItems()},
  unarch:el=>{const it={...S.items[el.dataset.id]};delete it.end;put('items',it.id,it);mItems()},
- delEntry:el=>delUndo('entries',el.dataset.id,'Kayıt'),delAsset:el=>delUndo('assets',el.dataset.id,'Demirbaş'),delPay:el=>delUndo('payments',el.dataset.id,'Ödeme'),
+ delEntry:el=>{const x=S.entries[el.dataset.id];if(!x)return;confirmDel('Kayıt silinsin mi?',`<b>${esc(x.name)}</b><span>${x.type==='in'?'Gelir':'Gider'} · ${dLabel(x.date)} · ${money(x.amount)}</span>`,()=>delUndo('entries',x.id,'Kayıt'))},delAsset:el=>{const x=S.assets[el.dataset.id];if(!x)return;confirmDel('Demirbaş silinsin mi?',`<b>${esc(x.name)}</b><span>Demirbaş · ${dLabel(x.date)} · ${money(x.amount)}</span>`,()=>delUndo('assets',x.id,'Demirbaş'))},delPay:el=>{const x=S.payments[el.dataset.id];if(!x)return;confirmDel('Ödeme silinsin mi?',`<b>${esc(S.partners[x.pid]?.name||'Kişi')}</b><span>${x.dir==='in'?'Tahsilat':'Ödeme'} · ${dLabel(x.date)} · ${money(x.amount)}${x.per?' · '+esc(mLabel(x.per))+' payı':''}</span>`,()=>delUndo('payments',x.id,'Ödeme'))},
  delPartner:el=>{const id=el.dataset.id,n=Object.values(S.payments).filter(x=>x.pid===id).length;closeModal();
   if(n){modal('Kişi silinemiyor',`<p style="margin:0 0 8px">${esc(S.partners[id]?.name)} için ${n} ödeme kaydı var; geçmiş bozulmasın diye silinemez. Ortaklıktan çıktıysa payını çıkış ayından itibaren %0 yap.</p>`,{ok:'Payı düzenle',submit:()=>{setTimeout(()=>mPartner(id),60)}});return}
-  modal('Kişi silinsin mi?',`<p style="margin:0 0 8px">${esc(S.partners[id]?.name)} ve pay geçmişi silinecek.</p>`,{ok:'Sil',submit:()=>{delUndo('partners',id,'Kişi')}})},
+  confirmDel('Kişi silinsin mi?',`<b>${esc(S.partners[id]?.name)}</b><span>Kişi ve pay geçmişi silinecek.</span>`,()=>delUndo('partners',id,'Kişi'))},
 
  showMonth:el=>{P={...P,k:'m',m:el.dataset.m};ls.set('mh-per',P);dirty()},
  perK:el=>{const t=el.dataset.t,o={...(t==='P'?P:t==='OP'?OPP:RP),k:el.dataset.k};setPer(t,o)},
@@ -963,7 +970,7 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
  if(f.id==='setForm'){const d=Object.fromEntries(new FormData(f)),t=parseMoney(d.tax||'0');if(!d.name.trim()){$('#sErr').textContent='Şirket adı gerekli.';return}if(Number.isNaN(t)||t<0||t>100){$('#sErr').textContent='Oranı 0–100 arası gir.';return}
   putSettings({...(S.settings||{}),name:d.name.trim(),cur:d.cur,start:d.start_y+'-'+d.start_m,dist:DIST[d.dist]?d.dist:'in',tax:t||0,rday:Math.max(1,Math.min(28,parseInt(d.rday,10)||1))});toast(MODE==='live'?'Ayarlar kaydedildi':'Örnekte uygulandı (kaydedilmez)')}});
 document.addEventListener('change',e=>{const t=e.target;
- if(t.dataset.mi){if(!CANEDIT)return;const n=parseMoney(t.value);if(Number.isNaN(n)){t.classList.add('bad');toast('Tutar anlaşılamadı: örn. 12.500 veya 12500,50');return}t.classList.remove('bad');const cur=S.months[SELM]?.v?.[t.dataset.mi];if((n===null&&!has(cur))||n===cur)return;setMonthVal(SELM,t.dataset.mi,n);return}
+ if(t.dataset.mi){if(!CANEDIT)return;const n=parseMoney(t.value);if(Number.isNaN(n)){t.classList.add('bad');toast('Tutar anlaşılamadı: örn. 12.500 veya 12500,50');return}t.classList.remove('bad');const cur=S.months[SELM]?.v?.[t.dataset.mi];if((n===null&&!has(cur))||n===cur)return;const m=SELM,k=t.dataset.mi;setMonthVal(m,k,n);if(n===null)toast((S.items[k]?.name||'Tutar')+' silindi',{label:'Geri al',fn:()=>setMonthVal(m,k,cur)});return}
  if(t.dataset.mrole){memRole(t);return}
  if(t.dataset.mlink){memLink(t);return}
  if(t.dataset.per){const w=t.dataset.per,o={...(w==='P'?P:w==='OP'?OPP:RP)};if(o.k==='m')o.m=t.value;else o.y=t.value;setPer(w,o);return}
@@ -1027,9 +1034,26 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 async function memAdd(f){if(!ISADMIN)return;const d=Object.fromEntries(new FormData(f)),email=String(d.email||'').trim().toLowerCase();
  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){toast('Geçerli bir e-posta gir');return}
  try{await q(sb.from('mh_members').upsert({email,name:String(d.name||'').trim()||null,role:ROLES[d.role]?d.role:'viewer'}));toast(email+' eklendi');f.reset();reloadSoon()}catch(e){werr(e)}}
+const TRASH={at:0,rows:null,err:'',all:false,busy:false};
+function trashRow(r){const d=r.data||{},ym7=x=>String(x||'').slice(0,7);let k,t,s;
+ if(r.tbl==='mh_entries'){k=d.kind==='asset'?'Demirbaş':d.kind==='income'?'Gelir':'Gider';t=d.title;s=`${d.recurring_id?mLabel(ym7(d.month)):dLabel(d.entry_date||d.month)} · ${money(num(d.amount))}`}
+ else if(r.tbl==='mh_payments'){k=d.direction==='in'?'Tahsilat':'Ödeme';t=S.partners[d.partner_id]?.name||'Silinmiş kişi';s=`${dLabel(d.pay_date)} · ${money(num(d.amount))}${d.period_month?' · '+mLabel(ym7(d.period_month))+' payı':''}`}
+ else if(r.tbl==='mh_partners'){k='Kişi';t=d.name;s=d.type==='hissedar'?'Hissedar':'Ortak'}
+ else if(r.tbl==='mh_recurring'){k='Kalem';t=d.name;s=d.kind==='income'?'Gelir kalemi':'Gider kalemi'}
+ else{k='Erişim';t=d.name||d.email;s=`${d.email||''} · ${ROLES[d.role]||''}`}
+ const who=S.members.find(m=>m.email===r.actor)?.name||r.actor||'bilinmiyor',w=new Date(r.at).toLocaleString('tr-TR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+ return `<div class="trow"><span class="chip">${esc(k)}</span><div class="tmain"><b>${esc(t||'—')}</b><small>${esc(s)}</small><small>${esc(who)} sildi · ${esc(w)}</small></div><button class="btn sm" data-act="undel" data-a="${esc(String(r.audit_id))}">${ic('undo',16)}Geri yükle</button></div>`}
+function trashHTML(){if(TRASH.err)return `<p class="err" style="margin:0">${esc(TRASH.err)}</p>`;if(!TRASH.rows)return '<p class="mute" style="margin:0">Yükleniyor…</p>';if(!TRASH.rows.length)return '<p class="mute" style="margin:0">Son 90 günde silinmiş ve geri yüklenmemiş kayıt yok.</p>';
+ const l=TRASH.all?TRASH.rows:TRASH.rows.slice(0,8);return l.map(trashRow).join('')+(TRASH.rows.length>l.length?`<button class="btn ghost sm" data-act="trashAll" style="margin-top:10px">Tümünü göster (${TRASH.rows.length})</button>`:'')}
+const trashPaint=()=>{const e=$('#trash');if(e)e.innerHTML=trashHTML()};
+async function loadTrash(force){if(MODE!=='live'||!ISADMIN||TRASH.busy)return;if(!force&&Date.now()-TRASH.at<30000)return;TRASH.busy=true;
+ try{TRASH.rows=await q(sb.rpc('mh_trash',{p_days:90}))||[];TRASH.err=''}catch(e){TRASH.err='Silinenler yüklenemedi'+(e?.message?': '+e.message:'')}finally{TRASH.busy=false;TRASH.at=Date.now();trashPaint()}}
+async function undel(id,btn){if(!ISADMIN)return;if(btn)btn.disabled=true;
+ try{const r=await q(sb.rpc('mh_restore',{p_audit_id:+id}));toast(r==='ok'?'Geri yüklendi':'Bu kayıt zaten yerinde');TRASH.rows=(TRASH.rows||[]).filter(x=>String(x.audit_id)!==String(id));trashPaint();reloadSoon();setTimeout(()=>loadTrash(true),1200)}
+ catch(e){if(btn)btn.disabled=false;toast(e?.message||'Geri yüklenemedi')}}
 async function memLink(sel){if(!ISADMIN)return;const email=sel.dataset.mlink,pid=sel.value;try{await q(sb.from('mh_partners').update({email:null}).eq('email',email));if(pid)await q(sb.from('mh_partners').update({email}).eq('id',pid));toast(pid?'Hesap ortakla eşleştirildi':'Eşleştirme kaldırıldı');reloadSoon()}catch(e){werr(e)}}
 async function memRole(sel){if(!ISADMIN)return;const email=sel.dataset.mrole;if(email===EMAIL)return;try{await q(sb.from('mh_members').update({role:sel.value}).eq('email',email));toast('Yetki güncellendi');reloadSoon()}catch(e){werr(e)}}
-function memDel(email){if(!ISADMIN||email===EMAIL)return;modal('Erişim kaldırılsın mı?',`<p style="margin:0 0 8px">${esc(email)} artık şirket verilerini göremeyecek.</p>`,{ok:'Kaldır',submit:()=>{q(sb.from('mh_members').delete().eq('email',email)).then(()=>q(sb.from('mh_partners').update({email:null}).eq('email',email))).then(()=>{toast('Erişim kaldırıldı');reloadSoon()}).catch(werr)}})}
+function memDel(email){if(!ISADMIN||email===EMAIL)return;modal('Erişim kaldırılsın mı?',`<p style="margin:0 0 8px">${esc(email)} artık şirket verilerini göremeyecek.</p>`,{ok:'Kaldır',danger:true,submit:()=>{q(sb.from('mh_members').delete().eq('email',email)).then(()=>q(sb.from('mh_partners').update({email:null}).eq('email',email))).then(()=>{toast('Erişim kaldırıldı');reloadSoon()}).catch(werr)}})}
 async function boot(){setFmt();route();gate();
  if(!window.supabase?.createClient){MODE='login';NOTE='Bağlantı kütüphanesi yüklenemedi; internet bağlantını kontrol edip sayfayı yenile.';gate();dirty();return}
  sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{flowType:'pkce',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
