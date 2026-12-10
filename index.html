@@ -312,6 +312,10 @@ table.dist tr.tk td{border-top:0}
 .kitab .kn b{display:block;white-space:nowrap}.kitab .kn small{font-size:11.5px;white-space:nowrap}.kpayee{display:flex;gap:4px;align-items:center}.kitab .kiban{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.02em;min-width:300px}.kitab .kiban.bad{color:var(--neg)}.kitab tr.bad td{background:color-mix(in srgb,var(--coral2) 60%,var(--card))}
 @media (max-width:640px){.kitab .kiban{min-width:0;font-size:14px}.kpayee{flex-wrap:wrap}.kitab tr.bad td{background:none}.kitab tr.bad{background:var(--coral2);border-radius:12px}}
 @media (min-width:641px){.kitab{min-width:980px}.kitab .kn{left:0}.kitab thead th:first-child{position:sticky;left:0;z-index:4;box-shadow:1px 0 0 var(--line)}.kitab thead th:nth-child(2){position:sticky;left:auto;box-shadow:none;z-index:3}.kitab .kpayee .inp{min-width:180px}.kitab .kn{min-width:220px;padding-left:12px!important}.kitab td,.kitab th{padding-block:4px}}
+.eqtab td{vertical-align:middle}.eqtab tr.pasif td{opacity:.55}.eqtab .warnc{color:var(--neg)}
+.eqhold{display:grid}.eqh{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.eqh:first-child{border-top:0}.eqh>div:first-child{display:grid}.eqh small{font-size:12px}.eqchips{grid-column:1/2;display:flex;gap:6px;flex-wrap:wrap}.eqh>.btn{grid-row:1/3;grid-column:2}
+.eqkind{margin:-4px 0 14px;flex-wrap:wrap}.eqkind button{min-height:34px;font-size:13px;padding:2px 10px}.eqmv{width:100%}.eqmv td,.eqmv th{padding:5px 6px;border-bottom:1px solid var(--line);font-size:14px}.eqmv .eqq{height:38px;width:90px;font-size:15px}.eqmv .money.sm input{height:38px;font-size:14px;width:120px}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px;margin-top:4px}
 .kfil{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:-4px 0 12px}.kfil .inp.sm,.kfil select.inp{height:36px;font-size:14px;width:auto}.kfil #kq{width:180px}.kfil .kmin{width:150px}.kfil .kmin input{height:36px;font-size:14px;padding-left:26px}.kfil .kmin>span{left:10px;font-size:13px}
 .kcols{position:relative}.kcols>summary{list-style:none;gap:6px}.kcols>summary::-webkit-details-marker{display:none}.kcols small{opacity:.65;font-weight:600}.kpop{position:absolute;z-index:20;top:calc(100% + 6px);left:0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:grid;gap:4px;min-width:200px;box-shadow:0 18px 40px -18px rgb(0 0 0/.5)}.kpop label{display:flex;gap:8px;align-items:center;font-size:14px;padding:4px 2px;cursor:pointer}.kpop input{width:16px;height:16px;accent-color:var(--lime)}
 .ksort{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;display:inline-flex;gap:4px;align-items:center;white-space:nowrap}.ksort::after{content:attr(data-dir);font-size:10px;opacity:.45}.ksort.on{color:var(--ink)}.ksort.on::after{opacity:1}
@@ -449,7 +453,7 @@ const pfg=p=>pcol(p)==='#16171a'?'#fff':'#16171a';
 const byOrder=(a,b)=>num(a.order)-num(b.order)||String(a.name).localeCompare(String(b.name),'tr');
 const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 const ss={get(k){try{return sessionStorage.getItem(k)}catch{return null}},set(k,v){try{sessionStorage.setItem(k,v)}catch{}}};
-const IC={hist:'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',truck:'<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',out:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',grid:'<rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/>',
+const IC={pkg:'<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7"/><path d="m7.5 4.27 9 5.15"/>',hist:'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',truck:'<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',out:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',grid:'<rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/>',
 cal:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
 box:'<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/>',
 users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.8a3.3 3.3 0 0 1 0 6.4M18 14.8c1.9.7 3 2.4 3.5 5.2"/>',
@@ -475,11 +479,11 @@ function parseMoney(s){s=String(s??'').trim().replace(/[₺$€\s]/g,'').replace
  if(!/^\d*\.?\d*$/.test(s)||s==='.')return NaN;const n=parseFloat(s);return Number.isFinite(n)?Math.round((neg?-n:n)*100)/100:NaN}
 
 /* ---------- veri deposu ---------- */
-const COLS=['items','months','entries','assets','partners','payments','couriers','kinfo'];
-const blank=()=>({settings:null,items:{},months:{},entries:{},assets:{},partners:{},payments:{},couriers:{},kinfo:{},members:[]});
+const COLS=['items','months','entries','assets','partners','payments','couriers','kinfo','eqi','eqm'];
+const blank=()=>({settings:null,items:{},months:{},entries:{},assets:{},partners:{},payments:{},couriers:{},kinfo:{},eqi:{},eqm:{},members:[]});
 const SB_URL='https://pgkoackeueinxkfyoikd.supabase.co',SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBna29hY2tldWVpbnhrZnlvaWtkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5ODYyOTksImV4cCI6MjExMTU2MjI5OX0._z0RzX9NksVvKSR4FWb_lhgAbtzKupvDcWiIAaVXvuM';
 let D=null,S=blank(),MODE='loading',NOTE='',sb=null,ROLE=null,EMAIL='',ME='',CANEDIT=false,ISADMIN=false;const ACCESS=true,HAS_TRASH=true;
-const TB={items:'mh_recurring',entries:'mh_entries',assets:'mh_entries',partners:'mh_partners',payments:'mh_payments',couriers:'mh_courier_pay',kinfo:'mh_couriers'};
+const TB={items:'mh_recurring',entries:'mh_entries',assets:'mh_entries',partners:'mh_partners',payments:'mh_payments',couriers:'mh_courier_pay',kinfo:'mh_couriers',eqi:'mh_eq_items',eqm:'mh_eq_moves'};
 const ROLES={admin:'Yönetici',editor:'Düzenleyici',viewer:'İzleyici'};
 const werr=e=>{toast('Kaydedilemedi'+(e?.code==='42501'?': bu işlem için yetkin yok':e?.code==='23503'?': bağlı kayıtlar var':e?.message?': '+e.message:''));reloadSoon()};
 const m1=m=>m+'-01';
@@ -491,6 +495,8 @@ function row(col,id,c){switch(col){
  case 'partners':return{id,name:c.name,type:c.role==='hissedar'?'hissedar':'ortak',color:num(c.color)%8,sort:num(c.order),active:c.active!==false};
  case 'couriers':return{id,week_start:c.w,courier:String(c.name||'').trim(),net:num(c.net),advance:num(c.adv),deduction:num(c.ded),cash:num(c.cash),invoice_month:/^\d{4}-\d{2}$/.test(c.inv||'')?m1(c.inv):null,no_invoice:c.inv==='none',paid:!!c.paid,paid_at:c.paid?(c.paidAt||new Date().toISOString().slice(0,10)):null,note:c.note||null,sort:num(c.order)};
  case 'kinfo':return{id,name:String(c.name||'').trim(),payee:String(c.payee||'').trim()||null,iban:String(c.iban||'').toUpperCase().replace(/[^A-Z0-9]/g,'')||null,note:String(c.note||'').trim()||null};
+ case 'eqi':return{id,name:String(c.name||'').trim(),min_stock:Math.max(0,parseInt(c.min,10)||0),note:String(c.note||'').trim()||null,sort:num(c.order),active:c.active!==false};
+ case 'eqm':return{id,item_id:c.item,kind:c.kind,qty:Math.max(1,parseInt(c.qty,10)||1),move_date:c.date,courier:String(c.courier||'').trim()||null,unit_cost:num(c.cost)>0?num(c.cost):null,note:String(c.note||'').trim()||null};
  case 'payments':return{id,partner_id:c.pid,pay_date:c.date,amount:num(c.amount),direction:c.dir==='in'?'in':'out',note:c.note||null,period_month:/^\d{4}-\d{2}$/.test(c.per||'')?m1(c.per):null}}}
 async function liveWrite(col,id,c,old){try{
  if(col==='months'){const v=c.v||{},ov=old?.v||{},ids=c.ids||{},ups=[],dels=[];
@@ -517,7 +523,7 @@ document.addEventListener('focusout',bgFlush);document.addEventListener('submit'
 let RT=0;function reloadSoon(){if(MODE!=='live')return;clearTimeout(RT);RT=setTimeout(loadAll,450)}
 async function all(t){let out=[];for(let f=0;;f+=1000){const d=await q(sb.from(t).select('*').range(f,f+999));out=out.concat(d);if(d.length<1000)return out}}
 async function loadAll(){if(!sb||!ROLE)return;try{
- const[st,rc,en,pa,sh,py,mb,kp,ki]=await Promise.all([q(sb.from('mh_settings').select('*').eq('id',1).maybeSingle()),all('mh_recurring'),all('mh_entries'),all('mh_partners'),all('mh_shares'),all('mh_payments'),all('mh_members'),all('mh_courier_pay'),ROLE==='viewer'?Promise.resolve([]):all('mh_couriers')]);
+ const[st,rc,en,pa,sh,py,mb,kp,ki,eqi,eqm]=await Promise.all([q(sb.from('mh_settings').select('*').eq('id',1).maybeSingle()),all('mh_recurring'),all('mh_entries'),all('mh_partners'),all('mh_shares'),all('mh_payments'),all('mh_members'),all('mh_courier_pay'),ROLE==='viewer'?Promise.resolve([]):all('mh_couriers'),all('mh_eq_items'),all('mh_eq_moves')]);
  const N=blank(),ym=d=>String(d||'').slice(0,7),cm=curM();
  N.settings=st?{name:st.company_name,cur:st.currency,start:st.start_month?ym(st.start_month):'',dist:{net:'in',operating:'ex',amortized:'am'}[st.profit_basis]||'in',tax:100-num(st.distribute_pct),rday:num(st.reminder_day)||1,ci:st.courier_item_id||'',cb:st.courier_basis||'fatura'}:{name:'Şirketim',cur:'TRY',start:'',dist:'in',tax:0,rday:1};
  for(const r of rc){const it={id:r.id,name:r.name,type:r.kind==='income'?'in':'out',start:ym(r.start_month),order:num(r.sort),cat:r.category||'',pid:r.partner_id||''};const e=r.end_month?ym(r.end_month):r.active===false?addM(cm,-1):'';if(e)it.end=e;N.items[r.id]=it}
@@ -530,6 +536,8 @@ async function loadAll(){if(!sb||!ROLE)return;try{
  for(const r of py)N.payments[r.id]={id:r.id,pid:r.partner_id,date:r.pay_date,amount:num(r.amount),dir:r.direction,note:r.note||'',per:r.period_month?ym(r.period_month):''};
  for(const r of kp)N.couriers[r.id]={id:r.id,w:r.week_start,name:r.courier,net:num(r.net),adv:num(r.advance),ded:num(r.deduction),cash:num(r.cash),inv:r.no_invoice?'none':r.invoice_month?ym(r.invoice_month):'',paid:!!r.paid,paidAt:r.paid_at||'',note:r.note||'',order:num(r.sort)};
  for(const r of ki)N.kinfo[r.id]={id:r.id,name:r.name,payee:r.payee||'',iban:r.iban||'',note:r.note||''};
+ for(const r of eqi)N.eqi[r.id]={id:r.id,name:r.name,min:num(r.min_stock),note:r.note||'',order:num(r.sort),active:r.active!==false};
+ for(const r of eqm)N.eqm[r.id]={id:r.id,item:r.item_id,kind:r.kind,qty:num(r.qty),date:r.move_date,courier:r.courier||'',cost:num(r.unit_cost),note:r.note||'',at:r.created_at||''};
  N.members=mb.map(m=>({email:m.email,role:m.role,name:m.name||''})).sort((a,b)=>a.email.localeCompare(b.email));
  const first=MODE!=='live';S=N;MODE='live';NOTE='';setFmt();if(first)dirty();else bgDirty();if(first)maybeAsk()
 }catch(e){NOTE='Veriler alınamadı: '+(e?.message||e);if(MODE==='live')toast(NOTE);else dirty()}}
@@ -601,7 +609,7 @@ function demoData(){const d=blank(),cm=curM(),M=i=>addM(cm,i-11);let sd=11;const
 /* ---------- durum ---------- */
 let VIEW='panel',SELM=null,OPP=ls.get('mh-opp')||{k:'all',y:curM().slice(0,4),m:addM(curM(),-1)},OVIEW=ls.get('mh-oview')||'pay',PHOPEN=false,DY='all',RP=null;
 let P=ls.get('mh-per')||{k:'y',y:curM().slice(0,4),m:addM(curM(),-1)};
-const VIEWS={panel:['Panel','grid'],aylik:['Aylık veriler','cal'],kurye:['Kurye hakediş','truck'],demirbas:['Demirbaş','box'],ortaklar:['Ortaklar','users'],rapor:['PDF rapor','file'],ayarlar:['Ayarlar','set']};
+const VIEWS={panel:['Panel','grid'],aylik:['Aylık veriler','cal'],kurye:['Kurye hakediş','truck'],ekipman:['Ekipman stok','pkg'],demirbas:['Demirbaş','box'],ortaklar:['Ortaklar','users'],rapor:['PDF rapor','file'],ayarlar:['Ayarlar','set']};
 
 /* ---------- çizim döngüsü ---------- */
 let raf=0;function schedule(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;render()})}
@@ -611,7 +619,7 @@ function render(){
  chrome();document.body.dataset.view=VIEW;
  if(MODE==='login'||MODE==='noaccess'){main.innerHTML='';$('#top').innerHTML='';return}
  if(MODE==='loading'){main.innerHTML=`<div class="skel">${NOTE?esc(NOTE):'Veriler yükleniyor…'}</div>`;$('#top').innerHTML='';return}
- const f={panel:vPanel,aylik:vAylik,kurye:vKurye,demirbas:vDemirbas,ortaklar:vOrtaklar,rapor:vRapor,ayarlar:vAyarlar}[VIEW]||vPanel;
+ const f={panel:vPanel,aylik:vAylik,kurye:vKurye,ekipman:vEkipman,demirbas:vDemirbas,ortaklar:vOrtaklar,rapor:vRapor,ayarlar:vAyarlar}[VIEW]||vPanel;
  const out=f();$('#top').innerHTML=out.top;main.innerHTML=out.body;out.after&&out.after();
  for(const[k,t,l]of ks){const e=main.querySelector(`[data-ks="${k}"]`);if(e){e.scrollTop=t;e.scrollLeft=l}}
  if(keep){const el=document.getElementById(keep.id);if(el){el.value=keep.v;el.focus({preventScroll:true});try{el.setSelectionRange(keep.s,keep.e)}catch{}}}}
@@ -620,7 +628,7 @@ function chrome(){const s=S.settings||{},name=s.name||'Şirket Muhasebesi',on=MO
  $('#mSet').innerHTML=ic('set');
  {const lv=MODE==='live',mo=$('#meOut'),mm=$('#mMe');if(mo){mo.hidden=!lv;if(!mo.firstChild)mo.innerHTML=ic('out',18)}if(mm){mm.hidden=!lv;mm.textContent=ini(ME||EMAIL||'?')}}
  const link=(k,tab)=>{const[l,i]=VIEWS[k];const cnt=k==='aylik'&&late.length?`<span class="cnt">${late.length}</span>`:'';
-  return `<a href="#${k}" ${VIEW===k?'aria-current="page"':''}>${ic(i,tab?22:20)}<span class="lbl">${tab&&k==='aylik'?'Aylık':tab&&k==='rapor'?'Rapor':tab&&k==='kurye'?'Kurye':l}</span>${cnt}</a>`};
+  return `<a href="#${k}" ${(VIEW===k||(tab&&k==='kurye'&&VIEW==='ekipman'))?'aria-current="page"':''}>${ic(i,tab?22:20)}<span class="lbl">${tab&&k==='aylik'?'Aylık':tab&&k==='rapor'?'Rapor':tab&&k==='kurye'?'Kurye':l}</span>${cnt}</a>`};
  $('#nav').innerHTML=Object.keys(VIEWS).map(k=>link(k)).join('');
  $('#tabs').innerHTML=['panel','aylik','kurye','demirbas','ortaklar','rapor'].map(k=>link(k,1)).join('');
  $('#plist').innerHTML=pend.length?pend.slice(0,6).map(o=>`<button data-act="goMonth" data-m="${o.m}"><i class="${isLate(o.m)?'':'cur'}"></i>${esc(mLabel(o.m))}<span style="margin-left:auto;opacity:.6">${o.miss}</span></button>`).join(''):'<div style="padding:4px 10px;font-size:13px;color:#8a8c91">Hepsi güncel</div>';
@@ -807,7 +815,7 @@ function mKHist(name){const key=String(name||'').toLocaleLowerCase('tr'),list=Ob
  const t=kSum(list),avg=t.n/list.length;
  modal(name,`<div class="sum" style="margin:-4px 0 12px"><div><span>Hafta sayısı</span><b>${list.length}</b></div><div><span>Toplam KDV'siz hakediş</span><b>${km(t.n)}</b></div><div><span>Haftalık ortalama</span><b>${km(avg)}</b></div><div><span>Ödenmeyen (${t.openN})</span><b class="${t.openN?'neg':''}">${km(t.open)}</b></div><div><span>Faturası işaretlenmemiş</span><b>${t.noInv} hafta</b></div></div>
  <div class="scroll" style="max-height:320px"><table class="khist"><thead><tr><th>Hafta</th><th class="num">KDV'siz</th><th class="num">Ödenecek</th><th>Fatura</th><th>Ödeme</th></tr></thead><tbody>${list.map(k=>{const c=kCalc(k);return `<tr><td><button class="lnk" data-act="kpick" data-w="${k.w}">${isoWk(k.w)}. hf</button> <small class="mute">${esc(wkLabel(k.w))}</small></td><td class="num">${km(c.n)}</td><td class="num"><b>${kn(c.pay)}</b></td><td>${k.inv==='none'?'<span class="chip coral">Faturasız</span>':k.inv?`<span class="chip lime">${esc(MN[+k.inv.slice(5)-1])}</span>`:'<span class="mute">—</span>'}</td><td>${k.paid?'<span class="chip lime">Yapıldı</span>':'<span class="chip sun">Bekliyor</span>'}</td></tr>`}).join('')}</tbody></table></div>`,{noForm:true})}
-let KQT=0;document.addEventListener('input',e=>{if(e.target.id==='kiq'){clearTimeout(KQT);const v=e.target.value;KQT=setTimeout(()=>{KIF={...KIF,q:v};dirty()},180);return}if(e.target.id==='kq'){clearTimeout(KQT);const v=e.target.value;KQT=setTimeout(()=>{KF={...KF,q:v};ls.set('mh-kf',KF);dirty()},180)}});
+let KQT=0;document.addEventListener('input',e=>{if(e.target.id==='eqq'||e.target.id==='eqfq'){clearTimeout(KQT);const v=e.target.value,id=e.target.id;KQT=setTimeout(()=>{if(id==='eqq')EQQ=v;else EQF={...EQF,q:v};dirty()},180);return}if(e.target.id==='kiq'){clearTimeout(KQT);const v=e.target.value;KQT=setTimeout(()=>{KIF={...KIF,q:v};dirty()},180);return}if(e.target.id==='kq'){clearTimeout(KQT);const v=e.target.value;KQT=setTimeout(()=>{KF={...KF,q:v};ls.set('mh-kf',KF);dirty()},180)}});
 function kSum(list){const t={n:0,kdv:0,fat:0,tev:0,adv:0,ded:0,cash:0,pay:0,open:0,openN:0,paidN:0,noInv:0};for(const k of list){const c=kCalc(k);t.n+=c.n;t.kdv+=c.kdv;t.fat+=c.fat;t.tev+=c.tev;t.adv+=num(k.adv);t.ded+=num(k.ded);t.cash+=num(k.cash);t.pay+=c.pay;if(k.paid)t.paidN++;else{t.open+=c.pay;t.openN++}if(!k.inv)t.noInv++}return t}
 function vKurye(){if(KTAB==='info'&&CANEDIT)return vKInfo();const weeks=kWeeks(),cw=wkOf(ymdL(new Date())),lw=addD(cw,-7);
  if(!KW)KW=weeks.length?weeks.at(-1):lw;
@@ -883,7 +891,7 @@ const kInfo=n=>{const k=kKey(n);return Object.values(S.kinfo||{}).find(x=>kKey(x
 const kPlain=n=>String(n||'').replace(/\s*\([^)]*\)\s*$/,'').trim();
 const kInfoSt=i=>!i||!i.iban||!i.payee?'miss':!ibanOk(i.iban)?'bad':'ok';
 let KTAB=ls.get('mh-ktab')||'pay',KIF={q:'',st:'all'},KIP=null;
-const kTabs=()=>{if(!CANEDIT)return '';const miss=kInfoRows().filter(r=>r.st!=='ok').length;return `<div class="seg ktabs" role="tablist" aria-label="Kurye bölümü"><button data-act="ktab" data-v="pay" aria-pressed="${KTAB!=='info'}">Hakediş</button><button data-act="ktab" data-v="info" aria-pressed="${KTAB==='info'}">Kurye bilgileri${miss?` <small class="kbadge">${miss}</small>`:''}</button></div>`};
+const kTabs=()=>{const miss=CANEDIT?kInfoRows().filter(r=>r.st!=='ok').length:0,eq=VIEW==='ekipman';return `<div class="seg ktabs" role="tablist" aria-label="Kurye bölümü"><button data-act="ktab" data-v="pay" aria-pressed="${!eq&&KTAB!=='info'}">Hakediş</button>${CANEDIT?`<button data-act="ktab" data-v="info" aria-pressed="${!eq&&KTAB==='info'}">Kurye bilgileri${miss?` <small class="kbadge">${miss}</small>`:''}</button>`:''}<button data-act="ktab" data-v="eq" aria-pressed="${eq}">Ekipman</button></div>`};
 function kInfoRows(){const names=new Map();for(const k of Object.values(S.couriers||{})){const key=kKey(k.name),p=names.get(key);if(!p||k.w>p.w)names.set(key,{name:k.name,w:k.w,n:(p?.n||0)+1});else p.n++}
  for(const x of Object.values(S.kinfo||{})){const key=kKey(x.name);if(!names.has(key))names.set(key,{name:x.name,w:'',n:0})}
  return [...names.values()].map(r=>{const info=kInfo(r.name);return{...r,info,st:kInfoSt(info)}}).sort((a,b)=>a.name.localeCompare(b.name,'tr'))}
@@ -924,6 +932,56 @@ function mKInfoImp(){KIP=null;modal("Kurye bilgilerini Excel'den yapıştır",`<
 function mKInfoAdd(){modal('Kurye bilgisi ekle',`<div class="field"><label for="kiN">Kurye adı</label><input class="inp" id="kiN" name="name" list="knames2" autocomplete="off" autofocus><datalist id="knames2">${kInfoRows().map(r=>`<option value="${esc(r.name)}">`).join('')}</datalist></div><div class="field"><label for="kiP">Ödeme yapılacak kişi</label><input class="inp" id="kiP" name="payee" autocomplete="off"></div><div class="field"><label for="kiI">IBAN</label><input class="inp" id="kiI" name="iban" autocomplete="off" spellcheck="false" placeholder="TR.."></div>`,
  {submit:f=>{const name=String(f.name||'').trim();if(!name)return merr('Kurye adı gerekli.');const iban=ibanN(f.iban);if(iban&&!/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(iban))return merr('IBAN biçimi hatalı.');const ex=kInfo(name);
    put('kinfo',ex?.id||uid(),{...(ex||{name,note:''}),payee:String(f.payee||'').trim()||ex?.payee||'',iban:iban||ex?.iban||''});toast(iban&&!ibanOk(iban)?'Kaydedildi; IBAN kontrol hanesi tutmuyor':'Kurye bilgisi kaydedildi')}})}
+
+/* ---------- EKİPMAN STOK ---------- */
+const EQK={in:['Stok girişi','lime'],out:['Kuryeye verildi','sun'],return:['İade alındı',''],loss:['Hurda / kayıp','coral']};
+let EQF={q:'',k:'all',i:'all'},EQALL=false,EQQ='';
+const eqItems=()=>Object.values(S.eqi||{}).sort((a,b)=>num(a.order)-num(b.order)||a.name.localeCompare(b.name,'tr'));
+const eqMoves=()=>Object.values(S.eqm||{}).sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(b.at||'').localeCompare(String(a.at||'')));
+function eqStock(){const st={},hold={};for(const it of Object.values(S.eqi||{}))st[it.id]={in:0,out:0,ret:0,loss:0,depo:0,kurye:0,cost:0,costN:0};
+ for(const m of Object.values(S.eqm||{})){const s=st[m.item];if(!s)continue;const q=num(m.qty);
+  if(m.kind==='in'){s.in+=q;if(num(m.cost)>0){s.cost+=q*num(m.cost);s.costN+=q}}else if(m.kind==='out')s.out+=q;else if(m.kind==='return')s.ret+=q;else s.loss+=q;
+  if(m.kind==='out'||m.kind==='return'){const ck=kKey(m.courier),h=hold[ck]=hold[ck]||{name:m.courier,items:{},last:''};h.items[m.item]=(h.items[m.item]||0)+(m.kind==='out'?q:-q);if(String(m.date)>h.last)h.last=String(m.date)}}
+ for(const s of Object.values(st)){s.depo=s.in+s.ret-s.out-s.loss;s.kurye=s.out-s.ret}
+ const holders=Object.values(hold).map(h=>({...h,items:Object.fromEntries(Object.entries(h.items).filter(([,q])=>q!==0))})).filter(h=>Object.keys(h.items).length).sort((a,b)=>a.name.localeCompare(b.name,'tr'));
+ return{st,holders}}
+function vEkipman(){const its=eqItems(),{st,holders}=eqStock(),mv=eqMoves(),today=ymdL(new Date());
+ const tDepo=its.reduce((t,i)=>t+st[i.id].depo,0),tKur=its.reduce((t,i)=>t+st[i.id].kurye,0),crit=its.filter(i=>i.active!==false&&st[i.id].depo<=num(i.min)&&num(i.min)>0).length,neg=its.filter(i=>st[i.id].depo<0).length;
+ const kpi=(l,v,cl='')=>`<div class="${cl}"><small>${l}</small><b class="nw">${v}</b></div>`;
+ const iname=id=>S.eqi?.[id]?.name||'Silinmiş ürün';
+ let h=`<datalist id="eqcour">${[...new Set([...Object.values(S.couriers||{}).map(k=>k.name),...holders.map(x=>x.name)])].sort((a,b)=>a.localeCompare(b,'tr')).map(n=>`<option value="${esc(n)}">`).join('')}</datalist><div class="grid"><section class="card span12 mbar kbar"><div class="mb1"><div class="mnav"><div class="mt" style="text-align:left"><h2>Ekipman stok</h2><small>${its.length} ürün · ${holders.length} kuryede ekipman var</small></div></div><div></div>
+  <div class="mkpi">${kpi('Depoda',tDepo+' adet')}${kpi('Kuryelerde',tKur+' adet')}${kpi('Kritik stok',crit+(neg?` · ${neg} eksi`:''),crit||neg?'k wait':'k')}</div></div>
+  <div class="mb2">${kTabs()}<span class="mpc"></span><span class="mact">${CANEDIT?`<button class="btn sm" data-act="eqitem">${ic('plus',16)}Ürün ekle</button><button class="btn sm" data-act="eqmove" data-k="out" ${its.length?'':'disabled'}>Kuryeye ver</button><button class="btn sm lime" data-act="eqmove" data-k="in" ${its.length?'':'disabled'}>${ic('plus',16)}Stok girişi</button>`:''}</span></div></section>`;
+ if(!its.length){h+=`<section class="card span12"><div class="empty"><b>Henüz ürün yok</b>Kask, çanta, mont, telefon gibi takip edeceğin ekipmanları ürün olarak ekle; sonra stok girişi ve kuryeye verme kaydı yapabilirsin.<br><br>${CANEDIT?`<button class="btn pri" data-act="eqitem">${ic('plus',16)}Ürün ekle</button>`:''}</div></section></div>`;return{top:'<h1 class="sr">Ekipman stok</h1>',body:h}}
+ h+=`<section class="card span7"><div class="ch"><h2>Stok durumu</h2></div><div class="scroll"><table class="eqtab stack"><thead><tr><th>Ürün</th><th class="num">Depoda</th><th class="num">Kuryelerde</th><th class="num">Toplam giriş</th><th class="num">Ort. maliyet</th><th></th></tr></thead><tbody>${its.map(i=>{const s=st[i.id],low=num(i.min)>0&&s.depo<=num(i.min);return `<tr class="${i.active===false?'pasif':''}"><td><b>${esc(i.name)}</b>${i.active===false?' <span class="chip">pasif</span>':''}${num(i.min)?`<small class="mute"> · kritik ${num(i.min)}</small>`:''}${i.note?`<br><small class="mute">${esc(i.note)}</small>`:''}</td><td class="num"><b class="${s.depo<0?'neg':low?'warnc':''}">${s.depo}</b>${low&&s.depo>=0?' <span class="chip coral">az</span>':''}</td><td class="num">${s.kurye}</td><td class="num mute">${s.in}</td><td class="num mute">${s.costN?km(s.cost/s.costN):'—'}</td><td><div class="rowacts">${CANEDIT?`<button class="btn sm ghost" data-act="eqmove" data-k="in" data-i="${esc(i.id)}" title="Stok girişi">+ Giriş</button><button class="btn sm ghost" data-act="eqmove" data-k="out" data-i="${esc(i.id)}" title="Kuryeye ver">Ver</button><button class="btn sm ghost" data-act="eqitem" data-id="${esc(i.id)}" aria-label="${esc(i.name)} düzenle">${ic('edit',15)}</button>`:''}</div></td></tr>`}).join('')}</tbody></table></div></section>`;
+ const q=kKey(EQQ),hl=holders.filter(x=>!q||kKey(x.name).includes(q));
+ h+=`<section class="card span5"><div class="ch"><h2>Kuryelerdeki ekipman</h2><span class="chip">${holders.length} kurye</span></div>${holders.length>6?`<input class="inp sm" id="eqq" type="search" placeholder="Kurye ara" value="${esc(EQQ)}" autocomplete="off" style="margin:-4px 0 10px;height:36px;font-size:14px">`:''}${hl.length?`<div class="eqhold">${hl.map(x=>`<div class="eqh"><div><b>${esc(x.name)}</b><small class="mute">son hareket ${dLabel(x.last)}</small></div><div class="eqchips">${Object.entries(x.items).map(([id,n])=>`<span class="chip ${n<0?'coral':''}">${esc(iname(id))} × ${n}</span>`).join('')}</div>${CANEDIT?`<button class="btn sm" data-act="eqmove" data-k="return" data-c="${esc(x.name)}">İade al</button>`:''}</div>`).join('')}</div>`:`<div class="empty">${holders.length?'Aramaya uyan kurye yok.':'Kuryelerde ekipman yok.'}</div>`}</section>`;
+ const fl=mv.filter(m=>(EQF.k==='all'||m.kind===EQF.k)&&(EQF.i==='all'||m.item===EQF.i)&&(!kKey(EQF.q)||kKey(m.courier).includes(kKey(EQF.q))||kKey(m.note).includes(kKey(EQF.q)))),shown=EQALL?fl:fl.slice(0,60);
+ h+=`<section class="card span12"><div class="ch"><h2>Hareketler</h2><span class="chip">${fl.length} kayıt</span></div><div class="kfil"><input class="inp sm" id="eqfq" type="search" placeholder="Kurye veya not ara" value="${esc(EQF.q)}" autocomplete="off"><select class="inp sm" data-eqf="k">${[['all','Tür: tümü'],...Object.entries(EQK).map(([k,[l]])=>[k,l])].map(([v,l])=>`<option value="${v}" ${EQF.k===v?'selected':''}>${l}</option>`).join('')}</select><select class="inp sm" data-eqf="i"><option value="all">Ürün: tümü</option>${its.map(i=>`<option value="${esc(i.id)}" ${EQF.i===i.id?'selected':''}>${esc(i.name)}</option>`).join('')}</select></div>
+ ${fl.length?`<div class="scroll"><table class="eqtab stack"><thead><tr><th>Tarih</th><th>İşlem</th><th>Ürün</th><th class="num">Adet</th><th>Kurye</th><th class="num">Birim fiyat</th><th>Not</th><th></th></tr></thead><tbody>${shown.map(m=>`<tr><td class="nw">${dLabel(m.date)}</td><td><span class="chip ${EQK[m.kind][1]}">${EQK[m.kind][0]}</span></td><td>${esc(iname(m.item))}</td><td class="num"><b>${m.kind==='in'||m.kind==='return'?'+':'−'}${num(m.qty)}</b></td><td>${m.courier?esc(m.courier):'<span class="mute">—</span>'}</td><td class="num">${num(m.cost)?km(m.cost):'<span class="mute">—</span>'}</td><td>${m.note?esc(m.note):'<span class="mute">—</span>'}</td><td>${CANEDIT?`<div class="rowacts"><button class="btn sm ghost" data-act="eqdel" data-id="${esc(m.id)}" aria-label="Hareketi sil">${ic('trash',15)}</button></div>`:''}</td></tr>`).join('')}</tbody></table></div>${fl.length>shown.length?`<button class="btn sm ghost" data-act="eqall" style="margin-top:10px">Tümünü göster (${fl.length})</button>`:''}`:'<div class="empty">Filtreye uyan hareket yok.</div>'}
+ <p class="fine">Depoda = girişler + iadeler − kuryeye verilenler − hurda/kayıp. Hatalı bir kaydı silip yeniden girebilirsin; silinenler Ayarlar → Silinenler'den geri yüklenir.</p></section></div>`;
+ return{top:'<h1 class="sr">Ekipman stok</h1>',body:h}}
+function mEqItem(id){const it=id?S.eqi[id]:null,{st}=eqStock(),used=it&&Object.values(S.eqm||{}).some(m=>m.item===it.id);
+ modal(it?'Ürünü düzenle':'Ürün ekle',`<div class="field"><label for="eqN">Ürün adı</label><input class="inp" id="eqN" name="name" value="${esc(it?.name||'')}" placeholder="Ör. Kask, Çanta, Mont" autofocus></div><div class="field"><label for="eqM">Kritik stok seviyesi</label><input class="inp" id="eqM" name="min" type="number" min="0" inputmode="numeric" value="${esc(num(it?.min)||'')}" placeholder="0"><span class="help">Depodaki adet bu sayıya inince ürün “az” olarak işaretlenir. 0 ise uyarı yok.</span></div><div class="field"><label for="eqNo">Not (isteğe bağlı)</label><input class="inp" id="eqNo" name="note" value="${esc(it?.note||'')}" placeholder="Ör. beden, marka"></div>${it?`<label class="chk"><input type="checkbox" name="active" ${it.active!==false?'':'checked'}> Pasif (artık kullanılmıyor)</label>`:''}`,
+ {extra:it&&CANEDIT?`<button type="button" class="btn ghost" data-act="eqitemdel" data-id="${esc(it.id)}" ${used?`title="Hareketi olan ürün silinemez; pasif yap"`:''}>${ic('trash',16)}Sil</button>`:'',submit:f=>{const name=String(f.name||'').trim();if(!name)return merr('Ürün adı gerekli.');if(Object.values(S.eqi||{}).some(x=>x.id!==it?.id&&kKey(x.name)===kKey(name)))return merr('Bu isimde ürün zaten var.');
+   put('eqi',it?.id||uid(),{...(it||{order:Object.keys(S.eqi||{}).length}),name,min:Math.max(0,parseInt(f.min,10)||0),note:String(f.note||'').trim(),active:it?!f.active:true});toast(it?'Ürün güncellendi':'Ürün eklendi')}})}
+function mEqMove(kind,item,courier){const its=eqItems().filter(i=>i.active!==false||i.id===item),{st,holders}=eqStock(),today=ymdL(new Date());
+ const hold=courier?holders.find(x=>kKey(x.name)===kKey(courier)):null;
+ const rows=its.map(i=>{const have=kind==='return'?(hold?.items[i.id]||0):st[i.id].depo;return `<tr><td><b>${esc(i.name)}</b></td><td class="num mute">${kind==='return'?(hold?have+' kuryede':'—'):have+' depoda'}</td><td><input class="inp eqq" type="number" min="0" step="1" inputmode="numeric" name="q_${esc(i.id)}" value="${i.id===item?1:''}" placeholder="0" aria-label="${esc(i.name)} adet" data-have="${have}"></td>${kind==='in'?`<td><label class="money sm"><span>${esc(SYM)}</span><input class="inp" name="c_${esc(i.id)}" inputmode="decimal" placeholder="Birim fiyat" aria-label="${esc(i.name)} birim fiyat"></label></td>`:''}</tr>`}).join('');
+ const needC=kind==='out'||kind==='return';
+ modal({in:'Stok girişi',out:'Kuryeye ekipman ver',return:'Kuryeden iade al',loss:'Hurda / kayıp kaydı'}[kind],`<div class="seg eqkind" role="group" aria-label="İşlem">${Object.entries(EQK).map(([k,[l]])=>`<button type="button" data-act="eqkind" data-k="${k}" aria-pressed="${k===kind}">${l}</button>`).join('')}</div>
+ <div class="row2">${needC?`<div class="field"><label for="eqC">Kurye</label><input class="inp" id="eqC" name="courier" list="eqcour" value="${esc(courier||'')}" autocomplete="off" placeholder="Kurye adı" ${courier?'':'autofocus'}></div>`:''}<div class="field"><label for="eqD">Tarih</label><input class="inp" id="eqD" name="date" type="date" value="${today}"></div></div>
+ <div class="scroll" style="max-height:300px"><table class="eqmv"><thead><tr><th>Ürün</th><th class="num">Mevcut</th><th>Adet</th>${kind==='in'?'<th>Birim fiyat</th>':''}</tr></thead><tbody>${rows}</tbody></table></div>
+ <div class="field" style="margin-top:12px"><label for="eqNt">Not (isteğe bağlı)</label><input class="inp" id="eqNt" name="note" placeholder="${kind==='in'?'Ör. tedarikçi, fatura no':kind==='loss'?'Ör. hasarlı, kayboldu':'Ör. beden, seri no'}"></div>`,
+ {ok:{in:'Girişi kaydet',out:'Teslim et',return:'İadeyi kaydet',loss:'Kaydet'}[kind],open:m=>{m.dataset.k=kind},submit:f=>{const c=String(f.courier||'').trim();if(needC&&!c)return merr('Kurye adı gerekli.');const date=f.date||today,list=[];
+   const hv=courier||c?holders.find(x=>kKey(x.name)===kKey(c||courier)):null;
+   for(const i of its){const q=parseInt(f['q_'+i.id],10)||0;if(q<0)return merr('Adet eksi olamaz.');if(!q)continue;
+    if(kind==='out'&&q>st[i.id].depo)return merr(`${i.name}: depoda ${st[i.id].depo} adet var, ${q} verilemez.`);
+    if(kind==='return'&&q>(hv?.items[i.id]||0))return merr(`${i.name}: ${c} kuryesinde ${hv?.items[i.id]||0} adet görünüyor.`);
+    if(kind==='loss'&&q>st[i.id].depo)return merr(`${i.name}: depoda ${st[i.id].depo} adet var.`);
+    const cost=kind==='in'?parseMoney(f['c_'+i.id]):null;if(Number.isNaN(cost))return merr(`${i.name}: birim fiyat anlaşılamadı.`);
+    list.push({id:uid(),item:i.id,kind,qty:q,date,courier:needC?c:'',cost:cost||0,note:String(f.note||'').trim(),at:new Date().toISOString()})}
+   if(!list.length)return merr('En az bir ürün için adet gir.');putMany('eqm',list);toast(`${list.reduce((t,x)=>t+x.qty,0)} adet · ${EQK[kind][0].toLowerCase()}`)}})}
 
 /* ---------- DEMİRBAŞ ---------- */
 function vDemirbas(){const c=C(),all=Object.values(S.assets).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
@@ -1240,7 +1298,13 @@ const A={
  kbankmenu:()=>{const rows=kRows(KW),t=kSum(rows),miss=rows.filter(k=>kCalc(k).pay>0.005&&kInfoSt(kInfo(k.name))!=='ok').length;
   modal("Toplu ödeme Excel'i",`<p class="mute" style="margin:-4px 0 14px">${isoWk(KW)}. hafta · ${esc(wkLabel(KW))}. Banka toplu ödeme yüklemesi için: Alıcı · IBAN · Tutar · Açıklama.</p><div class="kbopts"><button type="button" class="kbopt" data-act="kbank" data-m="open" ${t.openN?'':'disabled'}><b>Sadece bekleyenler</b><span>${t.openN} kişi · ${km(t.open)}</span></button><button type="button" class="kbopt" data-act="kbank" data-m="all"><b>Tümü</b><span>${rows.length} kişi · ${km(t.pay)}</span></button></div>${miss?`<p class="fine" style="margin:12px 0 0"><span class="neg">${miss} kuryenin ödeme bilgisi eksik veya hatalı</span>; indirmeden önce listelenir.</p>`:''}`,{noForm:true})},
  kbankgo:()=>{closeModal();KTAB='info';KIF={q:'',st:'todo'};ls.set('mh-ktab',KTAB);dirty();scrollTo({top:0})},
- ktab:el=>{KTAB=el.dataset.v;ls.set('mh-ktab',KTAB);dirty();scrollTo({top:0})},
+ ktab:el=>{const v=el.dataset.v;if(v==='eq'){location.hash='#ekipman';return}KTAB=v;ls.set('mh-ktab',KTAB);if(location.hash!=='#kurye')location.hash='#kurye';else{dirty();scrollTo({top:0})}},
+ eqitem:el=>guard()&&mEqItem(el.dataset.id),
+ eqmove:el=>guard()&&mEqMove(el.dataset.k,el.dataset.i,el.dataset.c),
+ eqkind:el=>{const m=$('#modal');const c=m.querySelector('[name=courier]')?.value||'';closeModal();mEqMove(el.dataset.k,'',c)},
+ eqall:()=>{EQALL=true;dirty()},
+ eqdel:el=>{const m=S.eqm[el.dataset.id];if(!m||!CANEDIT)return;confirmDel('Hareket silinsin mi?',`<b>${esc(S.eqi[m.item]?.name||'Ürün')} · ${EQK[m.kind][0]}</b><span>${dLabel(m.date)} · ${num(m.qty)} adet${m.courier?' · '+esc(m.courier):''}</span>`,()=>delUndo('eqm',m.id,'Hareket'))},
+ eqitemdel:el=>{const it=S.eqi[el.dataset.id];if(!it)return;if(Object.values(S.eqm||{}).some(m=>m.item===it.id)){merr('Bu ürünün hareketleri var; silmek yerine “Pasif” yap.');return}closeModal();confirmDel('Ürün silinsin mi?',`<b>${esc(it.name)}</b><span>Hareketi olmayan ürün</span>`,()=>delUndo('eqi',it.id,'Ürün'))},
  kiimp:()=>guard()&&mKInfoImp(),kiadd:()=>guard()&&mKInfoAdd(),
  kisame:el=>{if(!CANEDIT)return;const n=el.dataset.n,i=kInfo(n),p=kPlain(n);if(i)put('kinfo',i.id,{...i,payee:p});else put('kinfo',uid(),{name:n,payee:p,iban:'',note:''})},
  kicopy:el=>{const i=kInfo(el.dataset.n);if(!i?.iban)return;navigator.clipboard?.writeText(i.iban).then(()=>toast('IBAN kopyalandı: '+ibanF(i.iban)),()=>toast(ibanF(i.iban)))},
@@ -1283,6 +1347,7 @@ document.addEventListener('change',e=>{const t=e.target;
   KLAST=id;KSHIFT=false;dirty();return}
  if(t.dataset.kselall!==undefined){const ids=[...document.querySelectorAll('.ktab tbody input[data-ksel]')].map(x=>x.dataset.ksel);if(t.checked)ids.forEach(x=>KSEL.add(x));else ids.forEach(x=>KSEL.delete(x));dirty();return}
  if(t.dataset.kbinv!==undefined){const v=t.value;if(!v)return;const ls2=[...KSEL].map(id=>S.couriers[id]).filter(Boolean);putMany('couriers',ls2.map(k=>({...k,inv:v==='clear'?'':v})));toast(`${ls2.length} kayda fatura ${v==='clear'?'işareti kaldırıldı':v==='none'?'“Faturasız” işlendi':MN[+v.slice(5)-1]+' işlendi'}`);KSEL.clear();return}
+ if(t.dataset.eqf){EQF={...EQF,[t.dataset.eqf]:t.value};EQALL=false;dirty();return}
  if(t.dataset.kif){kInfoSet(t);return}
  if(t.dataset.kifil){KIF={...KIF,[t.dataset.kifil]:t.value};dirty();return}
  if(t.dataset.kfil){if(t.dataset.kfil==='min'){const n=parseMoney(t.value);if(Number.isNaN(n)){t.classList.add('bad');return}}KF={...KF,[t.dataset.kfil]:t.value};ls.set('mh-kf',KF);dirty();return}
@@ -1348,7 +1413,7 @@ function enter(s){if(ENTER)return ENTER;return ENTER=(async()=>{try{
  CANEDIT=ROLE!=='viewer';ISADMIN=ROLE==='admin';document.body.classList.toggle('ro',!CANEDIT);document.body.classList.toggle('nadm',!ISADMIN);
  await loadAll();subscribeRT();startPresence()}finally{ENTER=null}})()}
 let RTC=null;
-function subscribeRT(){if(RTC||!sb)return;RTC=sb.channel('mh-sync');for(const t of['mh_settings','mh_recurring','mh_entries','mh_partners','mh_shares','mh_payments','mh_members','mh_courier_pay','mh_couriers'])RTC.on('postgres_changes',{event:'*',schema:'public',table:t},()=>reloadSoon());if(ISADMIN)RTC.on('postgres_changes',{event:'*',schema:'public',table:'mh_presence'},()=>presenceLoadSoon());RTC.subscribe()}
+function subscribeRT(){if(RTC||!sb)return;RTC=sb.channel('mh-sync');for(const t of['mh_settings','mh_recurring','mh_entries','mh_partners','mh_shares','mh_payments','mh_members','mh_courier_pay','mh_couriers','mh_eq_items','mh_eq_moves'])RTC.on('postgres_changes',{event:'*',schema:'public',table:t},()=>reloadSoon());if(ISADMIN)RTC.on('postgres_changes',{event:'*',schema:'public',table:'mh_presence'},()=>presenceLoadSoon());RTC.subscribe()}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reloadSoon()});
 async function memAdd(f){if(!ISADMIN)return;const d=Object.fromEntries(new FormData(f)),email=String(d.email||'').trim().toLowerCase();
  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){toast('Geçerli bir e-posta gir');return}
@@ -1357,6 +1422,8 @@ const TRASH={at:0,rows:null,err:'',all:false,busy:false};
 function trashRow(r){const d=r.data||{},ym7=x=>String(x||'').slice(0,7);let k,t,s;
  if(r.tbl==='mh_entries'){k=d.kind==='asset'?'Demirbaş':d.kind==='income'?'Gelir':'Gider';t=d.title;s=`${d.recurring_id?mLabel(ym7(d.month)):dLabel(d.entry_date||d.month)} · ${money(num(d.amount))}`}
  else if(r.tbl==='mh_payments'){k=d.direction==='in'?'Tahsilat':'Ödeme';t=S.partners[d.partner_id]?.name||'Silinmiş kişi';s=`${dLabel(d.pay_date)} · ${money(num(d.amount))}${d.period_month?' · '+mLabel(ym7(d.period_month))+' payı':''}`}
+ else if(r.tbl==='mh_eq_items'){k='Ekipman';t=d.name;s='Ürün'}
+ else if(r.tbl==='mh_eq_moves'){k='Ekipman';t=({in:'Stok girişi',out:'Kuryeye verildi',return:'İade',loss:'Hurda / kayıp'})[d.kind]||'Hareket';s=`${dLabel(d.move_date)} · ${d.qty} adet${d.courier?' · '+d.courier:''}`}
  else if(r.tbl==='mh_couriers'){k='Kurye bilgisi';t=d.name;s=`${d.payee||'Alıcı yok'} · ${d.iban?ibanF(d.iban):'IBAN yok'}`}
  else if(r.tbl==='mh_courier_pay'){k='Kurye';t=d.courier;s=`${isoWk(d.week_start)}. hafta · ${wkLabel(d.week_start)} · KDV'siz ${money(num(d.net))}`}
  else if(r.tbl==='mh_partners'){k='Kişi';t=d.name;s=d.type==='hissedar'?'Hissedar':'Ortak'}
