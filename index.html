@@ -935,13 +935,13 @@ const ibanOk=s=>{const v=ibanN(s);if(!/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(v))r
 const ibanF=s=>ibanN(s).replace(/(.{4})/g,'$1 ').trim();
 const kKey=n=>String(n||'').replace(/\s*\([^()]*\)\s*$/,'').replace(/\s+/g,' ').trim().toLocaleLowerCase('tr');
 const kInfo=n=>{const k=kKey(n);return Object.values(S.kinfo||{}).find(x=>kKey(x.name)===k)};
-const kPlain=n=>String(n||'').replace(/\s*\([^)]*\)\s*$/,'').trim();
+const kPlain=n=>String(n||'').replace(/\s*\([^()]*\)\s*$/,'').replace(/\s+/g,' ').trim();
 const kInfoSt=i=>!i||!i.iban||!i.payee?'miss':!ibanOk(i.iban)?'bad':'ok';
 let KTAB=ls.get('mh-ktab')||'pay',KIF={q:'',st:'all'},KIP=null;
 const kTabs=()=>{const miss=CANEDIT?kInfoRows().filter(r=>r.st!=='ok').length:0,eq=VIEW==='ekipman';return `<div class="seg ktabs" role="tablist" aria-label="Kurye bölümü"><button data-act="ktab" data-v="pay" aria-pressed="${!eq&&KTAB!=='info'}">Hakediş</button>${CANEDIT?`<button data-act="ktab" data-v="info" aria-pressed="${!eq&&KTAB==='info'}">Kurye bilgileri${miss?` <small class="kbadge">${miss}</small>`:''}</button>`:''}<button data-act="ktab" data-v="eq" aria-pressed="${eq}">Ekipman</button></div>`};
 function kInfoRows(){const names=new Map();for(const k of Object.values(S.couriers||{})){const key=kKey(k.name),p=names.get(key);if(!p||k.w>p.w)names.set(key,{name:k.name,w:k.w,n:(p?.n||0)+1});else p.n++}
  for(const x of Object.values(S.kinfo||{})){const key=kKey(x.name);if(!names.has(key))names.set(key,{name:x.name,w:'',n:0})}
- return [...names.values()].map(r=>{const info=kInfo(r.name);return{...r,info,st:kInfoSt(info)}}).sort((a,b)=>a.name.localeCompare(b.name,'tr'))}
+ return [...names.values()].map(r=>{const info=kInfo(r.name);return{...r,name:kPlain(info?.name||r.name),info,st:kInfoSt(info)}}).sort((a,b)=>a.name.localeCompare(b.name,'tr'))}
 function vKInfo(){const all=kInfoRows(),q=kKey(KIF.q),cnt={miss:all.filter(r=>r.st==='miss').length,bad:all.filter(r=>r.st==='bad').length,ok:all.filter(r=>r.st==='ok').length};
  const list=all.filter(r=>(!q||kKey(r.name).includes(q)||kKey(r.info?.payee).includes(q)||ibanN(r.info?.iban).includes(ibanN(KIF.q)))&&(KIF.st==='all'||(KIF.st==='todo'?r.st!=='ok':r.st===KIF.st)));
  const kpi=(l,v,cl='')=>`<div class="${cl}"><small>${l}</small><b class="nw">${v}</b></div>`;
@@ -964,7 +964,7 @@ function vKInfo(){const all=kInfoRows(),q=kKey(KIF.q),cnt={miss:all.filter(r=>r.
 function kInfoSet(t){if(!CANEDIT)return;const name=t.dataset.kname,f=t.dataset.kif,i=kInfo(name);let v=t.value.trim();
  if(f==='iban'){v=ibanN(v);if(v&&(!/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(v)||(v.startsWith('TR')&&v.length!==26))){t.classList.add('bad');toast('IBAN biçimi hatalı: TR ile başlayan 26 karakter olmalı');return}if(v&&!ibanOk(v))toast('IBAN kontrol hanesi tutmuyor; rakamları kontrol et')}
  if((i?.[f]||'')===v)return;
- if(i)put('kinfo',i.id,{...i,[f]:v});else{if(!v)return;put('kinfo',uid(),{name,payee:'',iban:'',note:'',[f]:v})}}
+ if(i)put('kinfo',i.id,{...i,name:kPlain(i.name),[f]:v});else{if(!v)return;put('kinfo',uid(),{name:kPlain(name),payee:'',iban:'',note:'',[f]:v})}}
 function kInfoParse(text){const out=[],bad=[];for(const line of String(text||'').split(/\r?\n/)){const cells=line.split(/\t|;/).map(c=>c.trim()).filter(Boolean);if(!cells.length)continue;
   const ii=cells.findIndex(c=>/^[A-Z]{2}\d{2}/.test(ibanN(c))&&ibanN(c).length>=15);const txt=cells.filter((c,j)=>j!==ii&&!/^\d+([.,]\d+)?$/.test(c));
   if(!txt.length||/^(kurye|isim|ad|ad soyad)$/i.test(txt[0]))continue;const name=txt[0],payee=txt[1]||'',iban=ii>=0?ibanN(cells[ii]):'';
@@ -975,10 +975,10 @@ function mKInfoImp(){KIP=null;modal("Kurye bilgilerini Excel'den yapıştır",`<
    const known=new Set(kInfoRows().map(r=>kKey(r.name)));let up=0,nw=0,bi=0;const rows=KIP.list.map(x=>{const ex=kInfo(x.name);if(ex)up++;else nw++;const ok=!x.iban||ibanOk(x.iban);if(!ok)bi++;return `<tr><td>${esc(x.name)}${known.has(kKey(x.name))?'':' <small class="mute">(hakedişte yok)</small>'}</td><td>${esc(x.payee||'—')}</td><td class="${ok?'':'neg'}">${x.iban?esc(ibanF(x.iban)):'—'}</td></tr>`}).join('');
    el.innerHTML=`<p class="fine" style="margin:10px 0 6px"><b>${KIP.list.length} kurye</b> · ${nw} yeni, ${up} güncelleme${bi?` · <span class="neg">${bi} IBAN kontrol hanesi tutmuyor</span>`:''}${KIP.bad.length?` · <span class="neg">${KIP.bad.length} satır atlandı</span>`:''}</p><div class="scroll" style="max-height:240px"><table class="kprev"><tbody>${rows}</tbody></table></div>`}),
   submit:()=>{if(!KIP||!KIP.list.length)return merr('Kaydedilecek satır yok.');const canon=new Map(kInfoRows().map(r=>[kKey(r.name),r.name]));
-   const list=KIP.list.map(x=>{const ex=kInfo(x.name);return ex?{...ex,payee:x.payee||ex.payee||'',iban:x.iban||ex.iban||''}:{id:uid(),name:canon.get(kKey(x.name))||x.name,payee:x.payee,iban:x.iban,note:''}});putMany('kinfo',list);toast(`${list.length} kurye bilgisi kaydedildi`);KIP=null}})}
+   const list=KIP.list.map(x=>{const ex=kInfo(x.name);return ex?{...ex,name:kPlain(ex.name),payee:x.payee||ex.payee||'',iban:x.iban||ex.iban||''}:{id:uid(),name:kPlain(canon.get(kKey(x.name))||x.name),payee:x.payee,iban:x.iban,note:''}});putMany('kinfo',list);toast(`${list.length} kurye bilgisi kaydedildi`);KIP=null}})}
 function mKInfoAdd(){modal('Kurye bilgisi ekle',`<div class="field"><label for="kiN">Kurye adı</label><input class="inp" id="kiN" name="name" list="knames2" autocomplete="off" autofocus><datalist id="knames2">${kInfoRows().map(r=>`<option value="${esc(r.name)}">`).join('')}</datalist></div><div class="field"><label for="kiP">Ödeme yapılacak kişi</label><input class="inp" id="kiP" name="payee" autocomplete="off"></div><div class="field"><label for="kiI">IBAN</label><input class="inp" id="kiI" name="iban" autocomplete="off" spellcheck="false" placeholder="TR.."></div>`,
  {submit:f=>{const name=String(f.name||'').trim();if(!name)return merr('Kurye adı gerekli.');const iban=ibanN(f.iban);if(iban&&!/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(iban))return merr('IBAN biçimi hatalı.');const ex=kInfo(name);
-   put('kinfo',ex?.id||uid(),{...(ex||{name,note:''}),payee:String(f.payee||'').trim()||ex?.payee||'',iban:iban||ex?.iban||''});toast(iban&&!ibanOk(iban)?'Kaydedildi; IBAN kontrol hanesi tutmuyor':'Kurye bilgisi kaydedildi')}})}
+   put('kinfo',ex?.id||uid(),{...(ex||{note:''}),name:kPlain(ex?.name||name),payee:String(f.payee||'').trim()||ex?.payee||'',iban:iban||ex?.iban||''});toast(iban&&!ibanOk(iban)?'Kaydedildi; IBAN kontrol hanesi tutmuyor':'Kurye bilgisi kaydedildi')}})}
 
 /* ---------- EKİPMAN STOK ---------- */
 const EQK={in:['Stok girişi','lime'],out:['Kuryeye verildi','sun'],return:['İade alındı',''],loss:['Hurda / kayıp','coral']};
@@ -1388,7 +1388,7 @@ const A={
  eqdel:el=>{const m=S.eqm[el.dataset.id];if(!m||!CANEDIT)return;confirmDel('Hareket silinsin mi?',`<b>${esc(S.eqi[m.item]?.name||'Ürün')} · ${EQK[m.kind][0]}</b><span>${dLabel(m.date)} · ${num(m.qty)} adet${m.courier?' · '+esc(m.courier):''}${(()=>{const cs=Object.values(S.eqc||{}).filter(x=>x.move===m.id);return cs.length?` · ${cs.length} kesinti (${km(cs.reduce((t,x)=>t+num(x.amount),0))}) da silinir`:''})()}</span>`,()=>delUndo('eqm',m.id,'Hareket'))},
  eqitemdel:el=>{const it=S.eqi[el.dataset.id];if(!it)return;if(Object.values(S.eqm||{}).some(m=>m.item===it.id)){merr('Bu ürünün hareketleri var; silmek yerine “Pasif” yap.');return}closeModal();confirmDel('Ürün silinsin mi?',`<b>${esc(it.name)}</b><span>Hareketi olmayan ürün</span>`,()=>delUndo('eqi',it.id,'Ürün'))},
  kiimp:()=>guard()&&mKInfoImp(),kiadd:()=>guard()&&mKInfoAdd(),
- kisame:el=>{if(!CANEDIT)return;const n=el.dataset.n,i=kInfo(n),p=kPlain(n);if(i)put('kinfo',i.id,{...i,payee:p});else put('kinfo',uid(),{name:n,payee:p,iban:'',note:''})},
+ kisame:el=>{if(!CANEDIT)return;const n=el.dataset.n,i=kInfo(n),p=kPlain(n);if(i)put('kinfo',i.id,{...i,name:kPlain(i.name),payee:p});else put('kinfo',uid(),{name:p,payee:p,iban:'',note:''})},
  kicopy:el=>{const i=kInfo(el.dataset.n);if(!i?.iban)return;navigator.clipboard?.writeText(i.iban).then(()=>toast('IBAN kopyalandı: '+ibanF(i.iban)),()=>toast(ibanF(i.iban)))},
  kidel:el=>{const i=S.kinfo[el.dataset.id];if(!i||!CANEDIT)return;confirmDel('Kurye bilgileri silinsin mi?',`<b>${esc(i.name)}</b><span>${esc(i.payee||'Alıcı yok')} · ${i.iban?esc(ibanF(i.iban)):'IBAN yok'}</span>`,()=>delUndo('kinfo',i.id,'Kurye bilgisi'))},
  kexp:()=>kExport(),
