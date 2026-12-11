@@ -911,7 +911,7 @@ function kParse(text,rowsIn){let rows=rowsIn||String(text||'').split(/\r?\n/).ma
   if(ni>=0&&ai>=0){name=String(r[ni]??'').trim();amt=isNum(r[ai])?val(r[ai]):null}
   else{const nIdx=r.findIndex(c=>String(c).trim()!==''&&!isNum(c));if(nIdx<0)continue;name=String(r[nIdx]).trim();const aIdx=r.findIndex((c,i)=>i>nIdx&&isNum(c));amt=aIdx>=0?val(r[aIdx]):null}
   if(!name||/^(kurye|isim|ad|ad soyad|toplam|genel toplam)$/i.test(name))continue;
-  if(amt===null||amt<0){bad.push(name);continue}out.push({name,net:r2(amt)})}
+  name=kPlain(name);if(!name)continue;if(amt===null||amt<0){bad.push(name);continue}out.push({name,net:r2(amt)})}
  const m=new Map();for(const x of out){const k=kKey(x.name);const p=m.get(k);if(p)p.net=r2(p.net+x.net);else m.set(k,{...x})}return{list:[...m.values()],bad}}
 let KIMP=null;
 function loadXlsx(){return window.XLSX?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';s.onload=ok;s.onerror=()=>no(new Error('Excel okuyucu yüklenemedi'));document.head.append(s)})}
@@ -922,7 +922,7 @@ function kImpPreview(){const el=$('#kprev');if(!el)return;if(!KIMP||!KIMP.list.l
 function mKImport(){KIMP=null;const weeks=[...new Set([...kWeeks(),KW,wkOf(ymdL(new Date())),addD(wkOf(ymdL(new Date())),-7)])].sort().reverse();
  modal('Excel yükle / yapıştır',`<div class="field"><label for="kW">Hafta</label><select class="inp" id="kW" name="w">${weeks.map(x=>`<option value="${x}" ${x===KW?'selected':''}>${isoWk(x)}. hafta · ${esc(wkLabel(x))}</option>`).join('')}</select></div>
  <div class="field"><label for="kF">Excel dosyası (.xlsx, .xls, .csv)</label><input class="inp" id="kF" type="file" accept=".xlsx,.xls,.csv,.txt"></div>
- <div class="field"><label for="kT">ya da Excel'den kopyalayıp yapıştır</label><textarea class="inp" id="kT" rows="4" placeholder="Fatih Arabacı&#9;19.481,40&#10;Nazif Can Kablan&#9;11.903,10"></textarea><span class="help">İki sütun yeterli: kurye adı ve KDV'siz hakediş. Başlık satırı varsa “Kurye” ve “Hakediş” sütunları otomatik bulunur.</span></div><div id="kprev"></div>`,
+ <div class="field"><label for="kT">ya da Excel'den kopyalayıp yapıştır</label><textarea class="inp" id="kT" rows="4" placeholder="Fatih Arabacı&#9;19.481,40&#10;Nazif Can Kablan&#9;11.903,10"></textarea><span class="help">İki sütun yeterli: kurye adı ve KDV'siz hakediş. İsim sonundaki parantezli ifadeler (ör. “(AA)”) otomatik silinir. Başlık satırı varsa “Kurye” ve “Hakediş” sütunları otomatik bulunur.</span></div><div id="kprev"></div>`,
  {ok:'Aktar',open:m=>{const pv=()=>kImpPreview();m.querySelector('#kT').addEventListener('input',e=>{KIMP=kParse(e.target.value);pv()});m.querySelector('#kW').addEventListener('change',pv);
    m.querySelector('#kF').addEventListener('change',async e=>{const f=e.target.files?.[0];if(!f)return;try{if(/\.(csv|txt)$/i.test(f.name)){KIMP=kParse(await f.text())}else{await loadXlsx();const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});const sh=wb.Sheets[wb.SheetNames[0]];KIMP=kParse('',XLSX.utils.sheet_to_json(sh,{header:1,raw:true,defval:''}))}pv()}catch(err){merr(err.message||'Dosya okunamadı')}})},
   submit:f=>{if(!KIMP||!KIMP.list.length)return merr('Aktarılacak satır yok.');const w=f.w||KW,ex=new Map(kRows(w).map(k=>[kKey(k.name),k]));let o=kRows(w).length;
