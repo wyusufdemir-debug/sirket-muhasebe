@@ -1448,7 +1448,7 @@ function mPick(name,val){const[y,m]=(val||curM()).split('-'),cy=+curM().slice(0,
 /* ---------- modal ---------- */
 let MSUB=null;
 function modal(title,body,o={}){const m=$('#modal');m.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="mh"><h3 id="mt">${esc(title)}</h3><button type="button" class="x" data-act="close" aria-label="Kapat">${ic('x')}</button></div>${o.noForm?body:`<form id="mf" novalidate>${body}<p class="err" id="merr"></p><div class="mfoot">${o.extra||''}<button type="button" class="btn ghost" data-act="close">Vazgeç</button><button class="btn ${o.danger?'dang':'pri'}" type="submit">${esc(o.ok||'Kaydet')}</button></div></form>`}</div>`;
- m.hidden=false;MSUB=o.submit||null;o.open&&o.open(m);setTimeout(()=>{const f=(o.danger&&m.querySelector('.mfoot .ghost'))||m.querySelector('[autofocus]')||m.querySelector('.sheet input:not([type=radio]):not([type=hidden]),.sheet select');f&&f.focus()},40)}
+ m.hidden=false;MDIRTY=false;MSUB=o.submit||null;o.open&&o.open(m);setTimeout(()=>{const f=(o.danger&&m.querySelector('.mfoot .ghost'))||m.querySelector('[autofocus]')||m.querySelector('.sheet input:not([type=radio]):not([type=hidden]),.sheet select');f&&f.focus()},40)}
 const delNote=()=>HAS_TRASH?(ISADMIN?'Yanlışlıkla silersen <b>Ayarlar → Silinenler</b> bölümünden 90 gün içinde geri yükleyebilirsin.':'Yanlışlıkla silersen yönetici 90 gün içinde geri yükleyebilir.'):'Silindikten sonra birkaç saniye “Geri al” ile kurtarabilirsin.';
 function confirmDel(title,sum,fn){modal(title,`<div class="delsum">${sum}</div><p class="fine" style="margin:12px 0 0">${delNote()}</p>`,{ok:'Sil',danger:true,submit:()=>{fn()}})}
 function closeModal(){$('#modal').hidden=true;$('#modal').innerHTML='';MSUB=null}
@@ -1615,8 +1615,9 @@ const A={
   saveFile(`yedek-${slug(S.settings?.name)}-${today()}.json`,new Blob([data],{type:'application/json'}));toast('Yedek indirildi')}};
 
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el||el.disabled)return;const f=A[el.dataset.act];if(f){e.preventDefault();f(el,e)}});
-$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden)closeModal();
+/* pencere yalnızca × / Vazgeç ile kapanır; boşluğa tıklama veya dışarı sürükleme kapatmaz */
+let MDIRTY=false;$('#modal').addEventListener('input',()=>{MDIRTY=true});$('#modal').addEventListener('change',()=>{MDIRTY=true});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden){if(MDIRTY)toast('Değişiklikler var: kapatmak için × veya Vazgeç');else closeModal()}
  if(e.key==='Enter'&&e.target.dataset?.mi){e.preventDefault();const all=[...document.querySelectorAll('[data-mi]')],i=all.indexOf(e.target);(all[i+1]||e.target).focus();if(!all[i+1])e.target.blur()}});
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
  if(f.id==='mf'){const d=Object.fromEntries(new FormData(f));for(const k in d)if(typeof d[k]==='string')d[k]=d[k];const r=MSUB?MSUB(d,f):undefined;if(r!==false)closeModal();return}
