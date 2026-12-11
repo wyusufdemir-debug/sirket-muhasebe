@@ -948,10 +948,10 @@ let KQT=0;document.addEventListener('input',e=>{if(e.target.id==='eqq'||e.target
 function kSum(list){const t={n:0,kdv:0,fat:0,tev:0,adv:0,ded:0,eq:0,cash:0,pay:0,open:0,openN:0,paidN:0,noInv:0};for(const k of list){const c=kCalc(k);t.n+=c.n;t.kdv+=c.kdv;t.fat+=c.fat;t.tev+=c.tev;t.adv+=num(k.adv);t.ded+=num(k.ded)+c.eq;t.eq+=c.eq;t.cash+=num(k.cash);t.pay+=c.pay;if(k.paid)t.paidN++;else{t.open+=c.pay;t.openN++}if(!k.inv)t.noInv++}return t}
 /* modüller arası durum: panelde "dikkat gerektirenler" */
 let OPSM=null;function opsStat(){const today=ymdL(new Date()),key=[S.couriers,S.kinfo,S.eqc,S.eqm,S.eqi,S.settings,S.items];if(OPSM&&OPSM.d===today&&OPSM.k.every((x,i)=>x===key[i]))return OPSM.v;
- const cw=wkOf(today),X=KIX(),o={open:0,openN:0,oldW:null,neg:0,negW:null,noInv:0,noInvW:null,dup:0,dupW:null,info:0,infoBad:0,eqNo:0,eqNoN:0,crit:0,critL:[],link:false,any:X.weeks.length>0};
+ const cw=wkOf(today),lw=addD(cw,-7),X=KIX(),o={open:0,openN:0,oldW:null,neg:0,negW:null,noInv:0,noInvW:null,dup:0,dupW:null,info:0,infoBad:0,eqNo:0,eqNoN:0,crit:0,critL:[],link:false,any:X.weeks.length>0};
  for(const w of X.weeks){const seen=new Map();for(const k of X.byW.get(w)){const kk=kKey(k.name);seen.set(kk,(seen.get(kk)||0)+1);
    if(!k.paid){const p=kCalc(k).pay;if(p>0.5){o.open+=p;o.openN++;if(!o.oldW)o.oldW=w}else if(p<-0.5){o.neg++;if(!o.negW)o.negW=w}}
-   if(!k.inv&&w<cw){o.noInv++;if(!o.noInvW)o.noInvW=w}}
+   if(!k.inv&&w<lw){o.noInv++;if(!o.noInvW)o.noInvW=w}}
   for(const v of seen.values())if(v>1){o.dup+=v-1;if(!o.dupW)o.dupW=w}}
  {const since=addD(cw,-56),seen=new Set();for(const w of X.weeks){if(w<since)continue;for(const k of X.byW.get(w)){const kk=kKey(k.name);if(seen.has(kk))continue;seen.add(kk);const st=kInfoSt(kInfo(k.name));if(st!=='ok'){o.info++;if(st==='bad')o.infoBad++}}}}
  for(const r of eqCour())if(r.nopay>0.5){o.eqNo+=r.nopay;o.eqNoN++}
@@ -966,7 +966,7 @@ function attnCard(){if(!CANEDIT)return '';const o=opsStat();if(!o.any&&!o.crit)r
  if(o.openN)it(o.oldW&&o.oldW<addD(wkOf(ymdL(new Date())),-7)?'bad':'warn','truck',`${o.openN} kurye ödemesi bekliyor`,`${km(o.open)} · en eski ${isoWk(o.oldW)}. hafta`,`data-act="kpick" data-w="${o.oldW}"`);
  if(o.neg)it('bad','alert',`${o.neg} kayıtta ödenecek eksi`,`Kesinti/avans hakedişi aşıyor · ${isoWk(o.negW)}. hafta`,`data-act="kpick" data-w="${o.negW}"`);
  if(o.dup)it('warn','copy',`${o.dup} mükerrer kurye satırı`,`Aynı haftada aynı kurye iki kez · ${isoWk(o.dupW)}. hafta`,`data-act="kpick" data-w="${o.dupW}"`);
- if(o.noInv)it('warn','file',`${o.noInv} kayıtta fatura ayı yok`,`Geçmiş haftalar · en eski ${isoWk(o.noInvW)}. hafta`,`data-act="kgoinv" data-w="${o.noInvW}"`);
+ if(o.noInv)it('warn','file',`${o.noInv} kayıtta fatura ayı yok`,`2+ hafta önceki kayıtlar · en eski ${isoWk(o.noInvW)}. hafta`,`data-act="kgoinv" data-w="${o.noInvW}"`);
  if(o.info)it(o.infoBad?'bad':'warn','users',`${o.info} kuryenin ödeme bilgisi eksik`,o.infoBad?`${o.infoBad} IBAN hatalı · toplu ödemede atlanır`:'Alıcı adı veya IBAN yok · son 8 hafta','data-act="kinfogo"');
  if(o.eqNoN)it('bad','pkg','Kesilemeyen ekipman bedeli',`${km(o.eqNo)} · ${o.eqNoN} kurye, hakediş yok`,'data-act="eqgo" data-f="nopay"');
  if(o.crit)it('warn','pkg',`${o.crit} üründe kritik stok`,esc(o.critL.slice(0,3).join(', '))+(o.critL.length>3?'…':''),'data-act="eqgo" data-f="all"');
