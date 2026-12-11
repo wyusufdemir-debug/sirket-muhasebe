@@ -1006,11 +1006,11 @@ function vKurye(){if(KTAB==='info'&&CANEDIT)return vKInfo();const weeks=kWeeks()
  return{top,body:h}}
 function kSet(t){const k=S.couriers[t.dataset.kid];if(!k||!CANEDIT)return;const f=t.dataset.kf;let v=t.value;
  if(['net','adv','ded','cash'].includes(f)){const n=parseMoney(v);if(Number.isNaN(n)){t.classList.add('bad');toast('Tutar anlaşılamadı');return}t.classList.remove('bad');if(f==='net'&&n!==null&&n<0){toast("KDV'siz hakediş eksi olamaz");return}v=n===null?0:n;if(num(k[f])===v)return}
- else if(f==='name'){v=v.trim();if(!v){t.value=k.name;toast('Kurye adı boş olamaz');return}if(v===k.name)return}
+ else if(f==='name'){v=kPlain(v.trim());if(!v){t.value=k.name;toast('Kurye adı boş olamaz');return}t.value=v;if(v===k.name)return}
  else if(f==='note'){v=v.trim();if(v===(k.note||''))return}
  else if(f==='inv'){if(v===(k.inv||''))return}
  put('couriers',k.id,{...k,[f]:v})}
-function mKAdd(){modal('Kurye ekle',`<div class="field"><label for="kN">Kurye adı</label><input class="inp" id="kN" name="name" list="knames" autocomplete="off" autofocus></div>${moneyF('net',null,"KDV'siz hakediş",'kNet')}<p class="fine">${esc(wkLabel(KW))} haftasına eklenir.</p>`,{submit:f=>{const name=String(f.name||'').trim();if(!name)return merr('Kurye adı gerekli.');const n=parseMoney(f.net);if(Number.isNaN(n)||n<0)return merr('Tutarı kontrol et.');put('couriers',uid(),{w:KW,name,net:n||0,adv:0,ded:0,cash:0,inv:'',paid:false,note:'',order:kRows(KW).length});toast('Kurye eklendi')}})}
+function mKAdd(){modal('Kurye ekle',`<div class="field"><label for="kN">Kurye adı</label><input class="inp" id="kN" name="name" list="knames" autocomplete="off" autofocus></div>${moneyF('net',null,"KDV'siz hakediş",'kNet')}<p class="fine">${esc(wkLabel(KW))} haftasına eklenir.</p>`,{submit:f=>{const name=kPlain(String(f.name||'').trim());if(!name)return merr('Kurye adı gerekli.');const n=parseMoney(f.net);if(Number.isNaN(n)||n<0)return merr('Tutarı kontrol et.');put('couriers',uid(),{w:KW,name,net:n||0,adv:0,ded:0,cash:0,inv:'',paid:false,note:'',order:kRows(KW).length});toast('Kurye eklendi')}})}
 function kParse(text,rowsIn){let rows=rowsIn||String(text||'').split(/\r?\n/).map(l=>l.split(/\t|;/));rows=rows.map(r=>r.map(c=>c==null?'':c)).filter(r=>r.some(c=>String(c).trim()!==''));
  const isNum=c=>typeof c==='number'||(String(c).trim()!==''&&!Number.isNaN(parseMoney(String(c)))&&parseMoney(String(c))!==null&&/\d/.test(String(c)));
  const val=c=>typeof c==='number'?c:parseMoney(String(c));
