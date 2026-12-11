@@ -439,6 +439,16 @@ html[data-fs=s]{zoom:.9}html[data-fs=l]{zoom:1.1}html[data-fs=xl]{zoom:1.22}
  .irow>:nth-child(4) .btn{min-height:34px;padding:2px 8px;font-size:12.5px}.irow .clr{opacity:.7;width:28px;height:34px;min-height:34px;padding:0;display:grid;place-items:center}
  .tile{padding:12px 14px}.tile .v{font-size:26px}
 }
+.attn .atl{display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:10px}
+.ati{display:flex;gap:11px;align-items:flex-start;text-align:left;padding:12px 14px;border-radius:14px;background:var(--card2);border:1px solid var(--line);color:inherit;font:inherit;cursor:pointer;min-height:64px;transition:border-color .15s,transform .15s}
+.ati:hover{border-color:var(--ink)}.ati:active{transform:scale(.99)}.ati:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.ati .ii{flex:none;width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:var(--card);color:var(--ink)}
+.ati.bad .ii{background:var(--coral2)}.ati.warn .ii{background:var(--sun2)}
+.ati b{display:block;font-size:14px;line-height:1.3;font-weight:800}.ati small{display:block;color:var(--mute);font-size:12.5px;line-height:1.35;margin-top:2px}
+.attn.ok{padding-block:12px}.atok{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--mute)}.atok svg{flex:none;color:var(--pos)}.atok b{color:var(--ink)}
+.chk.eqexp{align-items:flex-start;margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--card2)}.chk.eqexp input{margin-top:3px}.chk.eqexp small{display:block;font-size:12px;line-height:1.35;margin-top:2px}
+@media (max-width:640px){.attn .atl{grid-template-columns:1fr;gap:8px}.ati{min-height:0;padding:10px 12px}}
+.tile .v.l1{font-size:clamp(19px,1.75vw,24px)}.tile .v.l2{font-size:clamp(17px,1.45vw,20px)}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -537,22 +547,63 @@ function row(col,id,c){switch(col){
  case 'eqi':return{id,name:String(c.name||'').trim(),price:Math.max(0,num(c.price)),min_stock:Math.max(0,parseInt(c.min,10)||0),note:String(c.note||'').trim()||null,sort:num(c.order),active:c.active!==false};
  case 'eqm':return{id,item_id:c.item,kind:c.kind,qty:Math.max(1,parseInt(c.qty,10)||1),move_date:c.date,courier:String(c.courier||'').trim()||null,unit_cost:num(c.cost)>0?num(c.cost):null,note:String(c.note||'').trim()||null};
  case 'payments':return{id,partner_id:c.pid,pay_date:c.date,amount:num(c.amount),direction:c.dir==='in'?'in':'out',note:c.note||null,period_month:/^\d{4}-\d{2}$/.test(c.per||'')?m1(c.per):null}}}
-async function liveWrite(col,id,c,old){try{
+/* ---- veri katmanı: ham satırlar (RAW) + artımlı güncelleme ---- */
+const PKS={mh_members:'email',mh_settings:'id'},pkOf=t=>PKS[t]||'id';
+const TABS=['mh_recurring','mh_entries','mh_partners','mh_shares','mh_payments','mh_members','mh_courier_pay','mh_couriers','mh_eq_items','mh_eq_moves','mh_eq_charges'];
+const RAW={},DIRTYT=new Set(),DELTA=new Set(['mh_entries','mh_courier_pay','mh_couriers','mh_eq_items','mh_eq_moves','mh_eq_charges']),CACHE_V=1,FULL_EVERY=7*864e5,MARGIN=120000;
+let SETROW=null,LASTSYNC=0,FULLAT=0,WM=null,RAWOK=false,INF=0,BT=0,BTW=0;
+/* yerel önbellek (IndexedDB): uygulama anında açılır, sonra yalnızca değişenler indirilir */
+let IDB=null;
+function idb(){if(IDB)return IDB;return IDB=new Promise(res=>{try{const r=indexedDB.open('mh-cache',1);r.onupgradeneeded=()=>{try{r.result.createObjectStore('kv')}catch{}};r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);r.onblocked=()=>res(null)}catch{res(null)}})}
+async function idbGet(k){const db=await idb();if(!db)return null;return new Promise(res=>{try{const g=db.transaction('kv').objectStore('kv').get(k);g.onsuccess=()=>res(g.result??null);g.onerror=()=>res(null)}catch{res(null)}})}
+async function idbSet(o){const db=await idb();if(!db)return false;return new Promise(res=>{try{const tx=db.transaction('kv','readwrite'),st=tx.objectStore('kv');for(const k of Object.keys(o))st.put(o[k],k);tx.oncomplete=()=>res(true);tx.onerror=tx.onabort=()=>res(false)}catch{res(false)}})}
+async function idbClear(){const db=await idb();if(!db)return;return new Promise(res=>{try{const tx=db.transaction('kv','readwrite');tx.objectStore('kv').clear();tx.oncomplete=tx.onerror=tx.onabort=()=>res()}catch{res()}})}
+let CST=0;function cacheSoon(){clearTimeout(CST);CST=setTimeout(saveCache,2500)}
+async function saveCache(){clearTimeout(CST);if(MODE!=='live'||!EMAIL||!ROLE||!WM||!RAWOK)return;const o={meta:{v:CACHE_V,email:EMAIL,role:ROLE,wm:WM,full:FULLAT,set:SETROW}};for(const t of DIRTYT)o['t:'+t]=[...(RAW[t]?.values()||[])];DIRTYT.clear();if(!await idbSet(o))for(const k of Object.keys(o))if(k.startsWith('t:'))DIRTYT.add(k.slice(2))}
+async function readCache(){const m=await idbGet('meta');if(!m||m.v!==CACHE_V||m.email!==EMAIL||m.role!==ROLE||!m.wm||!(Date.now()-m.full<FULL_EVERY))return false;
+ const ts=await Promise.all(TABS.map(t=>idbGet('t:'+t)));if(!ts.every(Array.isArray))return false;
+ TABS.forEach((t,i)=>{RAW[t]=keyed(t,ts[i])});SETROW=m.set||null;WM=m.wm;FULLAT=m.full;RAWOK=true;return true}
+function resetData(){clearTimeout(BT);clearTimeout(CST);clearTimeout(RT);for(const t of Object.keys(RAW))delete RAW[t];DIRTYT.clear();SETROW=null;WM=null;FULLAT=0;LASTSYNC=0;RAWOK=false}
+const COURIER_T=new Set(['mh_courier_pay','mh_eq_charges','mh_eq_moves','mh_settings']);
+function rawPut(t,r){if(!r)return;const M=RAW[t]||(RAW[t]=new Map()),k=r[pkOf(t)];if(k==null)return;M.set(k,{...(M.get(k)||{}),...r});DIRTYT.add(t);cacheSoon()}
+function rawDel(t,k){const M=RAW[t];if(!M)return;M.delete(k);DIRTYT.add(t);cacheSoon();
+ if(t==='mh_eq_moves'&&RAW.mh_eq_charges)for(const [ck,c] of RAW.mh_eq_charges)if(c.move_id===k){RAW.mh_eq_charges.delete(ck);DIRTYT.add('mh_eq_charges')}
+ if(t==='mh_partners'&&RAW.mh_shares)for(const [sk,x] of RAW.mh_shares)if(x.partner_id===k)RAW.mh_shares.delete(sk);
+ if(t==='mh_recurring'&&RAW.mh_entries)for(const e of RAW.mh_entries.values())if(e.recurring_id===k){e.recurring_id=null;DIRTYT.add('mh_entries')}}
+function buildSoon(){clearTimeout(BT);BT=setTimeout(()=>{if(!ROLE||!RAWOK)return;if(INF>0&&BTW<40){BTW++;buildSoon();return}BTW=0;build()},60)}
+let AT=0;function autoSoon(){clearTimeout(AT);AT=setTimeout(async()=>{if(MODE!=='live')return;try{const d=await q(sb.from('mh_entries').select('*').eq('note','kurye-oto'));const M=RAW.mh_entries||(RAW.mh_entries=new Map()),ids=new Set(d.map(r=>r.id));
+  for(const [k,r] of M)if(r.note==='kurye-oto'&&!ids.has(k))M.delete(k);for(const r of d)M.set(r.id,r);DIRTYT.add('mh_entries');cacheSoon();buildSoon()}catch{}},700)}
+async function liveWrite(col,id,c,old){INF++;try{
  if(col==='months'){const v=c.v||{},ov=old?.v||{},ids=c.ids||{},ups=[],dels=[];
   for(const k of new Set([...Object.keys(v),...Object.keys(ov)])){if(!has(v[k])){if(has(ov[k])&&ids[k])dels.push(ids[k]);continue}if(v[k]===ov[k])continue;const it=S.items[k];if(!it)continue;
    ups.push({id:ids[k],month:m1(id),entry_date:m1(id),kind:it.type==='in'?'income':'expense',recurring_id:k,title:it.name,amount:num(v[k]),skipped:false})}
-  if(dels.length)await q(sb.from('mh_entries').delete().in('id',dels));if(ups.length)await q(sb.from('mh_entries').upsert(ups))}
- else{await q(sb.from(TB[col]).upsert(row(col,id,c)));
-  if(col==='partners'&&c.shares?.length)await q(sb.from('mh_shares').upsert(c.shares.map(s=>({partner_id:id,effective_from:m1(s.from),pct:num(s.pct)})),{onConflict:'partner_id,effective_from'}))}
-}catch(e){werr(e)}finally{reloadSoon()}}
+  if(dels.length){await q(sb.from('mh_entries').delete().in('id',dels));dels.forEach(x=>rawDel('mh_entries',x))}
+  if(ups.length){await q(sb.from('mh_entries').upsert(ups));ups.forEach(r=>rawPut('mh_entries',r))}}
+ else{const t=TB[col],nr=row(col,id,c),orow=old?row(col,id,old):null;
+  if(orow&&RAW[t]?.has(id)){const ch={};for(const k of Object.keys(nr))if(k!=='id'&&JSON.stringify(nr[k])!==JSON.stringify(orow[k]))ch[k]=nr[k];
+   if(Object.keys(ch).length){const d=await q(sb.from(t).update(ch).eq('id',id).select('id'));if(Array.isArray(d)&&!d.length){toast('Bu kayıt başka bir kullanıcı tarafından silinmiş');reloadSoon()}else if(RAW[t]?.has(id))rawPut(t,{id,...ch})}}
+  else{await q(sb.from(t).upsert(nr));rawPut(t,nr)}
+  if(col==='partners'&&c.shares?.length){await q(sb.from('mh_shares').upsert(c.shares.map(s=>({partner_id:id,effective_from:m1(s.from),pct:num(s.pct)})),{onConflict:'partner_id,effective_from'}));const sh=await q(sb.from('mh_shares').select('*').eq('partner_id',id));for(const [k,x] of RAW.mh_shares||[])if(x.partner_id===id)RAW.mh_shares.delete(k);sh.forEach(r=>rawPut('mh_shares',r))}
+  if(COURIER_T.has(t))autoSoon()}
+ INF--;buildSoon()}catch(e){INF--;werr(e)}}
 function put(col,id,data){const old=S[col][id];const c=JSON.parse(JSON.stringify(data));delete c.id;
  if(col==='months'){c.ids={...(old?.ids||{})};for(const k of Object.keys(c.v||{}))if(!c.ids[k])c.ids[k]=uid()}
  S[col]={...S[col],[id]:{id,...c}};dirty();if(MODE==='live')liveWrite(col,id,c,old)}
 function del(col,id){const old=S[col][id];const n={...S[col]};delete n[id];S[col]=n;dirty();
- if(MODE==='live')q(sb.from(TB[col]).delete().eq('id',id)).catch(werr).finally(reloadSoon);return old}
-function putSettings(d){S.settings={...d};setFmt();dirty();if(MODE!=='live')return;
- q(sb.from('mh_settings').upsert({id:1,company_name:d.name,currency:d.cur,start_month:d.start?m1(d.start):null,profit_basis:{in:'net',ex:'operating',am:'amortized'}[d.dist]||'net',distribute_pct:Math.max(0,Math.min(100,100-num(d.tax))),reminder_day:Math.max(1,Math.min(28,num(d.rday)||1)),courier_basis:d.cb==='net'?'net':'fatura'})).catch(werr).finally(reloadSoon)}
+ if(MODE==='live'){const t=TB[col];INF++;q(sb.from(t).delete().eq('id',id)).then(()=>{INF--;rawDel(t,id);if(COURIER_T.has(t))autoSoon();buildSoon()},e=>{INF--;werr(e)})}return old}
+function putSettings(d){S.settings={...S.settings,...d};setFmt();dirty();if(MODE!=='live')return;
+ const r={id:1,company_name:d.name,currency:d.cur,start_month:d.start?m1(d.start):null,profit_basis:{in:'net',ex:'operating',am:'amortized'}[d.dist]||'net',distribute_pct:Math.max(0,Math.min(100,100-num(d.tax))),reminder_day:Math.max(1,Math.min(28,num(d.rday)||1)),courier_basis:d.cb==='net'?'net':'fatura'};if('ci' in d)r.courier_item_id=d.ci||null;
+ INF++;q(sb.from('mh_settings').upsert(r)).then(()=>{INF--;SETROW={...(SETROW||{}),...r};autoSoon();buildSoon()},e=>{INF--;werr(e)})}
 function delUndo(col,id,label){const old=del(col,id);if(!old)return;toast(label+' silindi',{label:'Geri al',fn:()=>put(col,id,old)})}
+let RTQ=[];
+function applyRT(t,p){if(!ROLE)return;if(!p||!p.eventType){reloadSoon();return}if(LOADING)RTQ.push([t,p]);if(RAWOK)applyRT0(t,p)}
+function applyRT0(t,p){
+ if(t==='mh_settings'){if(p.new&&p.new.id!=null)SETROW={...(SETROW||{}),...p.new};buildSoon();return}
+ const pk=pkOf(t);if(!RAW[t])RAW[t]=new Map();
+ if(p.eventType==='DELETE'){const k=p.old?.[pk];if(k!=null)rawDel(t,k)}else if(p.new&&p.new[pk]!=null)rawPut(t,p.new);
+ if(!ISADMIN&&(t==='mh_partners'||t==='mh_members'))refreshSoon();
+ buildSoon()}
+let RFT=0;function refreshSoon(){clearTimeout(RFT);RFT=setTimeout(async()=>{if(MODE!=='live'||!sb||!ROLE)return;try{const ap=await Promise.all(['mh_partners','mh_shares','mh_payments','mh_members'].map(fetchT));ap.forEach(f=>f());buildSoon()}catch{reloadSoon()}},400)}
 let BGP=false;
 function editing(){const m=$('#main');if(!m)return false;const a=document.activeElement;if(a&&m.contains(a)&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return true;
  return [...m.querySelectorAll('input:not([type=radio]):not([type=checkbox]):not([type=hidden]):not([type=file]),textarea')].some(x=>x.value!==x.defaultValue)}
@@ -560,9 +611,24 @@ function bgDirty(){if(editing()){BGP=true;CC=null;chrome();return}BGP=false;dirt
 const bgFlush=()=>setTimeout(()=>{if(BGP&&!editing()){BGP=false;dirty()}},300);
 document.addEventListener('focusout',bgFlush);document.addEventListener('submit',bgFlush,true);window.addEventListener('hashchange',()=>{BGP=false});
 let RT=0;function reloadSoon(){if(MODE!=='live')return;clearTimeout(RT);RT=setTimeout(loadAll,450)}
-async function all(t){let out=[];for(let f=0;;f+=1000){const d=await q(sb.from(t).select('*').range(f,f+999));out=out.concat(d);if(d.length<1000)return out}}
-async function loadAll(){if(!sb||!ROLE)return;try{
- const[st,rc,en,pa,sh,py,mb,kp,ki,eqi,eqm,eqc]=await Promise.all([q(sb.from('mh_settings').select('*').eq('id',1).maybeSingle()),all('mh_recurring'),all('mh_entries'),all('mh_partners'),all('mh_shares'),all('mh_payments'),all('mh_members'),all('mh_courier_pay'),ROLE==='viewer'?Promise.resolve([]):all('mh_couriers'),all('mh_eq_items'),all('mh_eq_moves'),all('mh_eq_charges')]);
+async function all(t){const pk=pkOf(t);let out=[];for(let f=0;;f+=1000){const d=await q(sb.from(t).select('*').order(pk,{ascending:true}).range(f,f+999));out=out.concat(d);if(d.length<1000)return out}}
+const skipT=t=>t==='mh_couriers'&&ROLE==='viewer';
+const keyed=(t,rows)=>new Map(rows.map((r,i)=>[r[pkOf(t)]??('~'+i),r]));
+async function fetchT(t){const rows=skipT(t)?[]:await all(t);return()=>{RAW[t]=keyed(t,rows);DIRTYT.add(t)}}
+async function fetchDelta(t,since){if(skipT(t))return()=>{RAW[t]=new Map();DIRTYT.add(t)};let out=[];for(let f=0;;f+=1000){const d=await q(sb.from(t).select('*').gt('updated_at',since).order('updated_at',{ascending:true}).order('id',{ascending:true}).range(f,f+999));out=out.concat(d);if(d.length<1000)break}
+ return()=>{const M=RAW[t]||(RAW[t]=new Map());for(const r of out)M.set(r.id,r);if(out.length)DIRTYT.add(t)}}
+let LOADING=null;
+async function loadAll(force){if(!sb||!ROLE)return;if(LOADING)return LOADING;RTQ=[];LOADING=(async()=>{try{
+ if(!RAWOK&&!force&&await readCache()){build();BOOTC=true}
+ let delta=!force&&RAWOK&&!!WM&&Date.now()-FULLAT<FULL_EVERY;const since=delta?new Date(Date.parse(WM)-MARGIN).toISOString():null;
+ let info=null;try{info=await q(sb.rpc('mh_sync_since',{p_since:since}))}catch{info=null}
+ if(!info?.now)delta=false;
+ const[st,...ap]=await Promise.all([q(sb.from('mh_settings').select('*').eq('id',1).maybeSingle()),...TABS.map(t=>delta&&DELTA.has(t)?fetchDelta(t,since):fetchT(t))]);
+ if(delta)for(const [t,k] of info.del||[])if(DELTA.has(t))rawDel(t,k);
+ ap.forEach(f=>f());SETROW=st;{const qq=RTQ;RTQ=[];RAWOK=true;for(const [t,p] of qq)applyRT0(t,p)}WM=info?.now||null;if(!delta)FULLAT=Date.now();LASTSYNC=Date.now();RAWOK=true;build();saveCache()
+}catch(e){NOTE='Veriler alınamadı: '+(e?.message||e);if(MODE==='live')toast(BOOTC?'Bağlantı yok; kayıtlı veriler gösteriliyor':NOTE);else dirty()}finally{LOADING=null}})();return LOADING}
+let BOOTC=false;
+function build(){if(!ROLE)return;const val=t=>[...(RAW[t]?.values()||[])],st=SETROW,rc=val('mh_recurring'),en=val('mh_entries'),pa=val('mh_partners'),sh=val('mh_shares'),py=val('mh_payments'),mb=val('mh_members'),kp=val('mh_courier_pay'),ki=val('mh_couriers'),eqi=val('mh_eq_items'),eqm=val('mh_eq_moves'),eqc=val('mh_eq_charges');
  const N=blank(),ym=d=>String(d||'').slice(0,7),cm=curM();
  N.settings=st?{name:st.company_name,cur:st.currency,start:st.start_month?ym(st.start_month):'',dist:{net:'in',operating:'ex',amortized:'am'}[st.profit_basis]||'in',tax:100-num(st.distribute_pct),rday:num(st.reminder_day)||1,ci:st.courier_item_id||'',cb:st.courier_basis||'fatura'}:{name:'Şirketim',cur:'TRY',start:'',dist:'in',tax:0,rday:1};
  for(const r of rc){const it={id:r.id,name:r.name,type:r.kind==='income'?'in':'out',start:ym(r.start_month),order:num(r.sort),cat:r.category||'',pid:r.partner_id||''};const e=r.end_month?ym(r.end_month):r.active===false?addM(cm,-1):'';if(e)it.end=e;N.items[r.id]=it}
@@ -570,7 +636,8 @@ async function loadAll(){if(!sb||!ROLE)return;try{
   if(r.kind==='asset')N.assets[r.id]={id:r.id,date:r.entry_date||r.month,name:r.title,cat:r.category||'',amount:num(r.amount),life:num(r.life_years),note:r.note||''};
   else if(r.recurring_id&&N.items[r.recurring_id]){const o=N.months[m]=N.months[m]||{id:m,v:{},ids:{}};o.v[r.recurring_id]=r.skipped?0:num(r.amount);o.ids[r.recurring_id]=r.id}
   else N.entries[r.id]={id:r.id,date:r.entry_date||r.month,type:r.kind==='income'?'in':'out',name:r.title,amount:num(r.amount),note:r.note||''}}
- for(const r of pa){const shares=sh.filter(s=>s.partner_id===r.id).map(s=>({from:ym(s.effective_from),pct:num(s.pct)})).sort((a,b)=>a.from.localeCompare(b.from));
+ const shBy=new Map();for(const x of sh){const a=shBy.get(x.partner_id)||[];a.push(x);shBy.set(x.partner_id,a)}
+ for(const r of pa){const shares=(shBy.get(r.id)||[]).map(s=>({from:ym(s.effective_from),pct:num(s.pct)})).sort((a,b)=>a.from.localeCompare(b.from));
   const p={id:r.id,name:r.name,role:r.type,color:num(r.color),order:num(r.sort),active:r.active!==false,shares,email:(r.email||'').toLowerCase()};p.share=shareAt(p,cm);N.partners[r.id]=p}
  for(const r of py)N.payments[r.id]={id:r.id,pid:r.partner_id,date:r.pay_date,amount:num(r.amount),dir:r.direction,note:r.note||'',per:r.period_month?ym(r.period_month):''};
  for(const r of kp)N.couriers[r.id]={id:r.id,w:r.week_start,name:r.courier,net:num(r.net),adv:num(r.advance),ded:num(r.deduction),cash:num(r.cash),inv:r.no_invoice?'none':r.invoice_month?ym(r.invoice_month):'',paid:!!r.paid,paidAt:r.paid_at||'',note:r.note||'',order:num(r.sort)};
@@ -579,8 +646,8 @@ async function loadAll(){if(!sb||!ROLE)return;try{
  for(const r of eqm)N.eqm[r.id]={id:r.id,item:r.item_id,kind:r.kind,qty:num(r.qty),date:r.move_date,courier:r.courier||'',cost:num(r.unit_cost),note:r.note||'',at:r.created_at||''};
  for(const r of eqc)N.eqc[r.id]={id:r.id,move:r.move_id,courier:r.courier,w:r.week_start,amount:num(r.amount),note:r.note||''};
  N.members=mb.map(m=>({email:m.email,role:m.role,name:m.name||''})).sort((a,b)=>a.email.localeCompare(b.email));
- const first=MODE!=='live';S=N;MODE='live';NOTE='';setFmt();if(first)dirty();else bgDirty();if(first)maybeAsk()
-}catch(e){NOTE='Veriler alınamadı: '+(e?.message||e);if(MODE==='live')toast(NOTE);else dirty()}}
+ const first=MODE!=='live';S=N;MODE='live';NOTE='';setFmt();if(first)dirty();else bgDirty();if(first)maybeAsk()}
+window.__mhSync=()=>({full:FULLAT,wm:WM,sync:LASTSYNC,cache:RAWOK,raw:Object.fromEntries(Object.entries(RAW).map(([k,v])=>[k,v.size]))});
 
 
 /* ---------- hesaplama motoru ---------- */
@@ -698,6 +765,7 @@ function waterfall(a){const st=num(a.ast)>0?[['Gelir',0,a.inc,'b-lime'],['Gider'
 
 /* ---------- PANEL ---------- */
 const fmtP=v=>(v<0?'−':'')+'%'+Math.abs(v).toFixed(1).replace('.',',');
+const vlen=t=>{const n=String(t).length;return n>=14?' l2':n>=10?' l1':''};
 function vPanel(){P=fixP(P);const c=C(),ms=pMonths(P),a=agg(ms),cm=curM(),pend=pending(),past=pend.filter(o=>isLate(o.m)),now=pend.find(o=>!isLate(o.m));
  const hasData=!!(a.inc||a.exp||a.ast),mg=a.inc?a.pIn/a.inc*100:null;
  const withData=[...c.months].reverse().filter(m=>m<=cm&&(c.byM[m].inc||c.byM[m].exp)),lastFull=withData.find(m=>!c.byM[m].miss)||withData.find(m=>c.byM[m].tot&&c.byM[m].miss<=c.byM[m].tot/2)||withData[0];
@@ -706,6 +774,7 @@ function vPanel(){P=fixP(P);const c=C(),ms=pMonths(P),a=agg(ms),cm=curM(),pend=p
  let h='<div class="grid">'+presenceStrip();
  if(past.length)h+=`<section class="remind warn span12"><span class="ri">${ic('alert',22)}</span><div class="rt"><b>${past.length===1?esc(mLabel(past[0].m))+' verileri eksik':past.length+' ayın verileri eksik'}</b><p>${past.slice(0,4).map(o=>esc(mLabel(o.m))+': '+o.miss+' kalem').join(' · ')}${past.length>4?' ve diğerleri':''}</p></div><button class="btn pri" data-act="goMonth" data-m="${past[0].m}">Şimdi gir</button></section>`;
  else if(now)h+=`<section class="remind ok span12"><span class="ri">${ic('cal',22)}</span><div class="rt"><b>${esc(mLabel(now.m))} açık</b><p>${now.miss} kalem bekliyor; geçmiş aylar tamam.</p></div><button class="btn" data-act="goMonth" data-m="${now.m}">Gir</button></section>`;
+ h+=attnCard();
  const pm=P.k==='m'?[addM(P.m,-1)].filter(m=>c.byM[m]):P.k==='y'?ms.map(m=>addM(m,-12)).filter(m=>c.byM[m]):[];
  const pa=pm.length&&(P.k==='m'||pm.length===ms.length)?agg(pm):null,cmpOK=!!(pa&&!a.miss&&!pa.miss&&(pa.inc||pa.exp)),cl=P.k==='m'?'önceki aya göre':'geçen yıla göre';
  const nA=Object.values(S.assets).filter(x=>ms.includes(String(x.date).slice(0,7))).length;
@@ -714,7 +783,7 @@ function vPanel(){P=fixP(P);const c=C(),ms=pMonths(P),a=agg(ms),cm=curM(),pend=p
  h+=kpi('Gelir',a.inc,pa?.inc,'var(--lime)',`${a.n} ay toplamı`,'up')+kpi('Gider',a.exp,pa?.exp,'var(--inkbar)','Demirbaş hariç','down')+kpi('Demirbaş',a.ast,pa?.ast,'var(--sun)',`${nA} alım`,'down')
   +kpi('Net kâr',a.pIn,pa?.pIn,'var(--coral)',mg!==null?`Demirbaş dahil · marj ${fmtP(mg)}`:'Demirbaş dahil','up',missChip);
  const emptyBox=`<div class="empty"><b>${esc(pLabel(P))} için veri girilmemiş</b>Bu dönemin gelir ve giderlerini girdiğinde kâr burada hesaplanır.<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px">${P.k==='m'&&c.byM[P.m]?.tot?`<button class="btn sm pri" data-act="goMonth" data-m="${P.m}">${esc(mLabel(P.m))} verilerini gir</button>`:''}${lastFull&&!(P.k==='m'&&P.m===lastFull)?`<button class="btn sm" data-act="showMonth" data-m="${lastFull}">${esc(mLabel(lastFull))} göster</button>`:''}</div></div>`;
- h+=`<section class="card span5"><div class="ch"><h2>${num(a.ast)>0?'Kâr: demirbaşsız ve demirbaşlı':'Kâr'}</h2>${a.miss&&hasData?'<span class="chip coral">kesin değil</span>':''}</div>${hasData?(num(a.ast)>0?`<div class="split"><div class="tile a"><span>Demirbaş hariç</span><b class="v">${nmoney(a.pEx)}</b><small>Gelir − giderler</small></div><div class="tile b"><span>Demirbaş dahil</span><b class="v ${a.pIn<0?'neg':''}">${nmoney(a.pIn)}</b><small>Gelir − giderler − demirbaş</small></div></div>`:`<div class="split one"><div class="tile a"><span>Net kâr</span><b class="v ${a.pIn<0?'neg':''}">${nmoney(a.pIn)}</b><small>Gelir − giderler · bu dönemde demirbaş alımı yok, demirbaşlı ve demirbaşsız kâr aynı</small></div></div>`)+waterfall(a)+(Math.abs(num(a.pAm)-num(a.pIn))>0.5?`<p class="fine">Amortismanlı (yaklaşık): <b class="nw">${nmoney(a.pAm)}</b>. Demirbaşı faydalı ömrüne yayar; resmi defterdeki kâra daha yakındır.</p>`:''):emptyBox}</section>`;
+ h+=`<section class="card span5"><div class="ch"><h2>${num(a.ast)>0?'Kâr: demirbaşsız ve demirbaşlı':'Kâr'}</h2>${a.miss&&hasData?'<span class="chip coral">kesin değil</span>':''}</div>${hasData?(num(a.ast)>0?`<div class="split"><div class="tile a"><span>Demirbaş hariç</span><b class="v${vlen(nmoney(a.pEx))}">${nmoney(a.pEx)}</b><small>Gelir − giderler</small></div><div class="tile b"><span>Demirbaş dahil</span><b class="v ${a.pIn<0?'neg':''}${vlen(nmoney(a.pIn))}">${nmoney(a.pIn)}</b><small>Gelir − giderler − demirbaş</small></div></div>`:`<div class="split one"><div class="tile a"><span>Net kâr</span><b class="v ${a.pIn<0?'neg':''}${vlen(nmoney(a.pIn))}">${nmoney(a.pIn)}</b><small>Gelir − giderler · bu dönemde demirbaş alımı yok, demirbaşlı ve demirbaşsız kâr aynı</small></div></div>`)+waterfall(a)+(Math.abs(num(a.pAm)-num(a.pIn))>0.5?`<p class="fine">Amortismanlı (yaklaşık): <b class="nw">${nmoney(a.pAm)}</b>. Demirbaşı faydalı ömrüne yayar; resmi defterdeki kâra daha yakındır.</p>`:''):emptyBox}</section>`;
  h+=`<section class="card span7"><div class="ch"><h2>Aylık gelir ve gider</h2><div class="r lg"><span><i style="background:var(--lime)"></i>Gelir</span><span><i style="background:var(--inkbar)"></i>Gider</span><span><i style="background:var(--sun)"></i>Demirbaş</span><span><i style="background:var(--coral);height:3px;width:14px"></i>Kâr (dahil)</span><span><i style="background:var(--line)"></i>Soluk: eksik ay</span></div></div><div class="fig" id="trend"><svg role="img" aria-label="Aylık gelir, gider ve kâr grafiği"></svg><div class="tip" id="tip" hidden></div></div></section>`;
  const pc=pcalc(c.months),pmiss=agg(c.months).miss;
  h+=`<section class="card span7"><div class="ch"><h2>${ISADMIN?'Ortaklar ve hissedarlar':'Ortaklık payım'}</h2><span class="chip">Tüm dönemler · güncel bakiye</span><div class="r"><a class="lnk" href="#ortaklar">Ayrıntı</a></div></div>${pc.rows.length?pc.rows.map(r=>{const pr=r.ent>0?Math.min(100,r.paid/r.ent*100):r.paid>0?100:0;return `<div class="prow">${avatar(r.p)}<div class="pn"><b>${esc(r.p.name)}${isMe(r.p)?' <span class="mute" style="font-weight:600">(sen)</span>':''}</b><small>${r.p.role==='hissedar'?'Hissedar':'Ortak'} · %${esc(String(num(r.p.share)).replace('.',','))} · hak ediş ${money(r.ent)} · ödenen ${money(r.paid)}</small></div><div class="track" title="Hak edişin ödenen kısmı"><i class="${r.bal<-0.5?'over':''}" style="width:${Math.max(0,pr).toFixed(1)}%"></i></div>${balHtml(r,1)}</div>`}).join(''):`<div class="empty">${ISADMIN?'<b>Henüz ortak yok</b>Ortak ve hissedarları yüzdeleriyle ekle.<br><br><button class="btn pri" data-act="partner">Kişi ekle</button>':'<b>Hesabın bir ortağa bağlı değil</b>Ortaklık bilgilerini yalnızca yönetici görür. Payını görmek için yöneticiden hesabını ortak kaydınla eşleştirmesini iste.'}</div>`}${pc.rows.length&&ISADMIN&&Math.abs(pc.total-100)>0.01?`<div class="warnline">${ic('alert',18)}<span>Paylar toplamı %${pc.total.toFixed(2).replace('.',',')}; %100 olmalı.</span></div>`:''}${pc.rows.length&&pc.base<0?`<div class="warnline" style="background:var(--coral2)">${ic('alert',18)}<span>Toplam dönem zararda görünüyor${(()=>{const n=c.months.filter(m=>mStat(m).k==='noinc');return n.length?` (${n.map(m=>esc(mLabel(m))).join(', ')}: gelir girilmedi)`:''})()}; hak edişler bu yüzden ₺0. <a class="lnk" href="#ortaklar">Aylara göre dağılım</a></span></div>`:pc.rows.length&&pmiss?`<p class="fine">${pmiss} kalem girilmediği için hak edişler kesin değil.</p>`:''}</section>`;
@@ -772,6 +841,7 @@ function vAylik(){const c=C(),cm=curM(),pend=pending();
   if(has(lx)){hint='Geçen ay '+money(lx);if(ok&&num(lx)>0){const pc=(num(x)-num(lx))/num(lx)*100;if(Math.abs(pc)>=1){warn=Math.abs(pc)>=50;hint+=` · ${pc>0?'▲':'▼'} %${Math.abs(pc).toFixed(0)}${warn?' — kontrol et':''}`}}}
   else if(!ok)hint='Tutar bekleniyor';
   if(auto)hint='Kurye hakedişlerinden otomatik';
+  else if(tvItem(it)){const tv=tevM(m);if(tv.n){const same=ok&&Math.abs(num(x)-tv.t)<0.5;hint=`Kurye faturalarından: <b class="nw">${km(tv.t)}</b> (${tv.n} fatura)${same?' ✓':CANEDIT?` · <button type="button" class="lnk" data-act="tvset" data-i="${esc(it.id)}" data-v="${tv.t}">Bunu yaz</button>`:''}`}}
   return `<div class="irow ${ok?'':'miss'}"><span class="dot ${ok?'ok':''}" title="${ok?'Girildi':'Bekliyor'}"></span><div><div class="nm">${esc(it.name)}</div>${hint?`<div class="hint ${warn?'warn':''}">${hint}</div>`:''}</div><label class="money"><span>${esc(SYM)}</span><input class="inp" id="v-${esc(it.id)}" inputmode="decimal" autocomplete="off" enterkeyhint="next" data-mi="${esc(it.id)}" ${CANEDIT&&!auto?'':'readonly'} value="${esc(fmtIn(x))}" placeholder="Tutar gir" aria-label="${esc(it.name)} tutarı"></label>${auto?`<a class="btn sm" href="#kurye">Aç</a>`:has(lx)&&!ok?`<button class="btn sm" data-act="same" data-i="${esc(it.id)}">Aynı</button>`:ok?`<button class="btn sm ghost clr" data-act="clr" data-i="${esc(it.id)}" aria-label="${esc(it.name)} tutarını temizle" title="Temizle">${ic('x',15)}</button>`:'<span></span>'}</div>`};
  const block=(t,type)=>{const all=its.filter(i=>(i.type==='in')===(type==='in')),l=ONLYMISS?all.filter(i=>!has(v[i.id])):all,tot=all.reduce((s,i)=>s+num(v[i.id]),0),miss=all.filter(i=>!has(v[i.id])).length;
   const groups=groupItems(l),grouped=groups.length>1||(groups[0]&&groups[0][0]!=='Diğer');
@@ -807,7 +877,8 @@ function setUI(k,v){UI[k]=v;try{localStorage.setItem('mh-ui',JSON.stringify(UI))
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyUI)}catch{}
 const uiCtl=()=>`<div class="uictl"><div><span class="lb">Tema</span><div class="seg" role="group" aria-label="Tema">${[['auto','Otomatik'],['light','Açık'],['dark','Koyu']].map(([v,l])=>`<button type="button" data-act="ui" data-k="theme" data-v="${v}" aria-pressed="${(UI.theme||'auto')===v}">${l}</button>`).join('')}</div></div><div><span class="lb">Yazı boyutu</span><div class="seg fs" role="group" aria-label="Yazı boyutu">${[['s','Küçük'],['m','Normal'],['l','Büyük'],['xl','Çok büyük']].map(([v,l],i)=>`<button type="button" data-act="ui" data-k="fs" data-v="${v}" aria-pressed="${(UI.fs||'m')===v}"><span class="aa" style="font-size:${11+i*2.5}px">A</span>${l}</button>`).join('')}</div></div></div>`;
 /* ---------- KURYE HAKEDİŞ ---------- */
-const F2=()=>{try{return new Intl.NumberFormat('tr-TR',{style:'currency',currency:S.settings?.cur||'TRY',minimumFractionDigits:2,maximumFractionDigits:2})}catch{return new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY',minimumFractionDigits:2})}};
+let F2C=null,F2K='';const F2=()=>{const c=S.settings?.cur||'TRY';if(F2K!==c||!F2C){F2K=c;try{F2C=new Intl.NumberFormat('tr-TR',{style:'currency',currency:c,minimumFractionDigits:2,maximumFractionDigits:2})}catch{F2C=new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY',minimumFractionDigits:2})}}return F2C};
+const COLL=new Intl.Collator('tr'),cmpTr=(a,b)=>COLL.compare(String(a??''),String(b??''));
 const km=n=>F2().format(num(n)||0),kn=n=>(n<0?'−':'')+F2().format(Math.abs(num(n)));
 const r2=x=>Math.round(x*100)/100;
 const ymdL=x=>`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`;
@@ -820,10 +891,17 @@ let EQCI=null,EQCS=null;function eqcIdx(){if(EQCS!==S.eqc){EQCS=S.eqc;EQCI=new M
 let KPRI=null,KPRS=null;function kPrimary(k){if(KPRS!==S.couriers){KPRS=S.couriers;KPRI=new Map();for(const r of Object.values(S.couriers||{}).sort((a,b)=>num(a.order)-num(b.order)||String(a.id).localeCompare(String(b.id)))){const key=r.w+'|'+kKey(r.name);KPRI.set(key,[...(KPRI.get(key)||[]),r.id])}}return KPRI.get(k.w+'|'+kKey(k.name))||[]}
 const kEqList=k=>kPrimary(k)[0]===k.id?(eqcIdx().get(k.w+'|'+kKey(k.name))||[]):[];
 const kCalc=k=>{const n=num(k.net),nf=k.inv==='none',kdv=nf?r2(n):r2(n*1.2),fat=nf?r2(n):r2(n*1.16),tev=nf?0:r2(n*0.04),eq=r2(kEqList(k).reduce((t,c)=>t+num(c.amount),0)),pay=r2(fat-num(k.adv)-num(k.ded)-num(k.cash)-eq);return{n,kdv,fat,tev,eq,pay}};
-const kRows=w=>Object.values(S.couriers||{}).filter(k=>k.w===w).sort((a,b)=>num(a.order)-num(b.order)||String(a.name).localeCompare(String(b.name),'tr'));
-const kWeeks=()=>[...new Set(Object.values(S.couriers||{}).map(k=>k.w))].sort();
-const kAuto=m=>Object.values(S.couriers||{}).some(k=>wkMonth(k.w)===m);
-function putMany(col,list){if(!list.length)return;for(const c of list)S[col]={...S[col],[c.id]:{...c}};dirty();if(MODE!=='live')return;return q(sb.from(TB[col]).upsert(list.map(c=>row(col,c.id,c)))).catch(werr).finally(reloadSoon)}
+/* hafta/ay/isim dizini: büyük veride her çizimde tüm satırları taramamak için */
+let KIXS=null,KIXV=null;function KIX(){if(KIXS!==S.couriers){KIXS=S.couriers;const byW=new Map(),byM=new Map(),nm=new Set();
+ const lat=new Map();for(const k of Object.values(S.couriers||{})){let a=byW.get(k.w);if(!a)byW.set(k.w,a=[]);a.push(k);nm.add(k.name);const key=kKey(k.name),p=lat.get(key);if(!p||k.w>p.w)lat.set(key,k)}
+ for(const [w,a] of byW){a.sort((x,y)=>num(x.order)-num(y.order)||cmpTr(x.name,y.name));const m=wkMonth(w);let b=byM.get(m);if(!b)byM.set(m,b=[]);b.push(...a)}
+ KIXV={byW,byM,lat,weeks:[...byW.keys()].sort(),names:[...nm].sort(cmpTr)}}return KIXV}
+const kRows=w=>(KIX().byW.get(w)||[]).slice();
+const kWeeks=()=>KIX().weeks.slice();
+const kAuto=m=>KIX().byM.has(m);
+const kMonthRows=m=>(KIX().byM.get(m)||[]).slice();
+const kFind=(w,name)=>{const key=kKey(name);return (KIX().byW.get(w)||[]).filter(k=>kKey(k.name)===key)};
+function putMany(col,list){if(!list.length)return;for(const c of list)S[col]={...S[col],[c.id]:{...c}};dirty();if(MODE!=='live')return;const t=TB[col],rows=list.map(c=>row(col,c.id,c));INF++;return(async()=>{try{for(let i=0;i<rows.length;i+=500){const ch=rows.slice(i,i+500);await q(sb.from(t).upsert(ch));ch.forEach(r=>rawPut(t,r))}if(COURIER_T.has(t))autoSoon();return true}catch(e){werr(e);return false}finally{INF--;buildSoon()}})()}
 let KSEL=new Set(),KLAST=null,KSHIFT=false,KW=null,KF={q:'',inv:'all',pay:'all',min:'',...(ls.get('mh-kf')||{})},KS=ls.get('mh-ks')||{k:'',d:1},KC=ls.get('mh-kc')||{},KCOPEN=false;
 const KCOL=[['net',"KDV'siz"],['kdv','KDV dahil (%20)'],['fat','Fatura (%16)'],['adv','Avans'],['ded','Kesinti'],['cash','Nakit'],['pay','Ödenecek'],['inv','Fatura ayı'],['paid','Ödeme'],['note','Not']];
 const kFiltered=()=>!!(KF.q||KF.inv!=='all'||KF.pay!=='all'||String(KF.min||'').trim());
@@ -848,7 +926,8 @@ async function kExport(){const w=KW,list=kSort(kFilter(kRows(w)));if(!list.lengt
  try{await loadXlsx();const ws=XLSX.utils.aoa_to_sheet([head,...data]);ws['!cols']=[{wch:30},...head.slice(1).map(h=>({wch:h==='IBAN'?34:h==='Ödeme yapılacak kişi'?26:15}))];for(let r=1;r<=data.length;r++)for(let c=1;c<=7;c++){const a=XLSX.utils.encode_cell({r,c});if(ws[a])ws[a].z='#,##0.00'}
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,`${isoWk(w)}. hafta`);const out=XLSX.write(wb,{bookType:'xlsx',type:'array'});kDownload(base+'.xlsx',new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));toast('Excel dosyası indirildi')}
  catch{const f=v=>typeof v==='number'?String(v).replace('.',','):`"${String(v).replace(/"/g,'""')}"`;kDownload(base+'.csv',new Blob(['﻿'+[head,...data].map(r=>r.map(f).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));toast('Excel okuyucu yüklenemedi; CSV indirildi')}}
-const trNum=v=>{const n=r2(Math.abs(num(v)));return new Intl.NumberFormat('tr-TR',{minimumFractionDigits:Number.isInteger(n)?0:2,maximumFractionDigits:2}).format(n)};
+const TRN0=new Intl.NumberFormat('tr-TR',{maximumFractionDigits:0}),TRN2=new Intl.NumberFormat('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const trNum=v=>{const n=r2(Math.abs(num(v)));return(Number.isInteger(n)?TRN0:TRN2).format(n)};
 function kBankDesc(k){const p=[];if(num(k.cash))p.push(`Nakit Ödenen: ${num(k.cash)<0?'-':''}${trNum(k.cash)}`);{const d=r2(num(k.ded)+kCalc(k).eq);if(d)p.push(`Kesinti: ${trNum(d)}`)}if(num(k.adv))p.push(`Avans: ${trNum(k.adv)}`);return wkLabel(k.w)+(p.length?' '+p.join(' / '):'')}
 function kBank(mode,skipBad){if(!CANEDIT)return;const w=KW,all=kRows(w).filter(k=>mode==='all'||!k.paid);
  const pay=all.filter(k=>kCalc(k).pay>0.005),zero=all.length-pay.length;if(!pay.length){toast(mode==='all'?'Bu haftada ödenecek tutar yok':'Ödeme bekleyen kurye yok');return}
@@ -867,12 +946,38 @@ function mKHist(name){const key=kKey(name),list=Object.values(S.couriers||{}).fi
  <div class="scroll" style="max-height:320px"><table class="khist"><thead><tr><th>Hafta</th><th class="num">KDV'siz</th><th class="num">Ödenecek</th><th>Fatura</th><th>Ödeme</th></tr></thead><tbody>${list.map(k=>{const c=kCalc(k);return `<tr><td><button class="lnk" data-act="kpick" data-w="${k.w}">${isoWk(k.w)}. hf</button> <small class="mute">${esc(wkLabel(k.w))}</small></td><td class="num">${km(c.n)}</td><td class="num"><b>${kn(c.pay)}</b></td><td>${k.inv==='none'?'<span class="chip coral">Faturasız</span>':k.inv?`<span class="chip lime">${esc(MN[+k.inv.slice(5)-1])}</span>`:'<span class="mute">—</span>'}</td><td>${k.paid?'<span class="chip lime">Yapıldı</span>':'<span class="chip sun">Bekliyor</span>'}</td></tr>`}).join('')}</tbody></table></div>`,{noForm:true})}
 let KQT=0;document.addEventListener('input',e=>{if(e.target.id==='eqq'||e.target.id==='eqfq'){clearTimeout(KQT);const v=e.target.value,id=e.target.id;KQT=setTimeout(()=>{if(id==='eqq')EQQ=v;else EQF={...EQF,q:v};dirty()},180);return}if(e.target.id==='kiq'){clearTimeout(KQT);const v=e.target.value;KQT=setTimeout(()=>{KIF={...KIF,q:v};dirty()},180);return}if(e.target.id==='kq'){clearTimeout(KQT);const v=e.target.value;KQT=setTimeout(()=>{KF={...KF,q:v};ls.set('mh-kf',KF);dirty()},180)}});
 function kSum(list){const t={n:0,kdv:0,fat:0,tev:0,adv:0,ded:0,eq:0,cash:0,pay:0,open:0,openN:0,paidN:0,noInv:0};for(const k of list){const c=kCalc(k);t.n+=c.n;t.kdv+=c.kdv;t.fat+=c.fat;t.tev+=c.tev;t.adv+=num(k.adv);t.ded+=num(k.ded)+c.eq;t.eq+=c.eq;t.cash+=num(k.cash);t.pay+=c.pay;if(k.paid)t.paidN++;else{t.open+=c.pay;t.openN++}if(!k.inv)t.noInv++}return t}
+/* modüller arası durum: panelde "dikkat gerektirenler" */
+let OPSM=null;function opsStat(){const today=ymdL(new Date()),key=[S.couriers,S.kinfo,S.eqc,S.eqm,S.eqi,S.settings,S.items];if(OPSM&&OPSM.d===today&&OPSM.k.every((x,i)=>x===key[i]))return OPSM.v;
+ const cw=wkOf(today),X=KIX(),o={open:0,openN:0,oldW:null,neg:0,negW:null,noInv:0,noInvW:null,dup:0,dupW:null,info:0,infoBad:0,eqNo:0,eqNoN:0,crit:0,critL:[],link:false,any:X.weeks.length>0};
+ for(const w of X.weeks){const seen=new Map();for(const k of X.byW.get(w)){const kk=kKey(k.name);seen.set(kk,(seen.get(kk)||0)+1);
+   if(!k.paid){const p=kCalc(k).pay;if(p>0.5){o.open+=p;o.openN++;if(!o.oldW)o.oldW=w}else if(p<-0.5){o.neg++;if(!o.negW)o.negW=w}}
+   if(!k.inv&&w<cw){o.noInv++;if(!o.noInvW)o.noInvW=w}}
+  for(const v of seen.values())if(v>1){o.dup+=v-1;if(!o.dupW)o.dupW=w}}
+ {const since=addD(cw,-56),seen=new Set();for(const w of X.weeks){if(w<since)continue;for(const k of X.byW.get(w)){const kk=kKey(k.name);if(seen.has(kk))continue;seen.add(kk);const st=kInfoSt(kInfo(k.name));if(st!=='ok'){o.info++;if(st==='bad')o.infoBad++}}}}
+ for(const r of eqCour())if(r.nopay>0.5){o.eqNo+=r.nopay;o.eqNoN++}
+ {const {st}=eqStock();for(const it of Object.values(S.eqi||{}))if(it.active!==false&&num(it.min)>0&&st[it.id]&&st[it.id].depo<=num(it.min)){o.crit++;o.critL.push(it.name)}}
+ const ci=S.settings?.ci;o.link=o.any&&!(ci&&S.items[ci]);
+ OPSM={d:today,k:key,v:o};return o}
+let TVS=null,TVV=null;function tevM(m){if(TVS!==S.couriers){TVS=S.couriers;TVV=new Map();for(const k of Object.values(S.couriers||{})){if(!/^\d{4}-\d{2}$/.test(k.inv||''))continue;const t=TVV.get(k.inv)||{t:0,n:0};t.t=r2(t.t+r2(num(k.net)*0.04));t.n++;TVV.set(k.inv,t)}}return TVV.get(m)||{t:0,n:0}}
+const tvItem=it=>it&&it.type!=='in'&&/tevkifat|kdv\s*-?\s*2(?!\d)/i.test(it.name||'');
+function attnCard(){if(!CANEDIT)return '';const o=opsStat();if(!o.any&&!o.crit)return '';const L=[];
+ const it=(cls,icn,t,sub,attrs)=>L.push(`<button type="button" class="ati ${cls}" ${attrs}><span class="ii">${ic(icn,18)}</span><span><b>${t}</b><small>${sub}</small></span></button>`);
+ if(o.link&&ISADMIN)it('bad','alert','Kurye hakedişleri aylığa aktarılmıyor','Ayarlar → “Kurye ödemeleri kalemi” seçilmeli','data-act="goSet"');
+ if(o.openN)it(o.oldW&&o.oldW<addD(wkOf(ymdL(new Date())),-7)?'bad':'warn','truck',`${o.openN} kurye ödemesi bekliyor`,`${km(o.open)} · en eski ${isoWk(o.oldW)}. hafta`,`data-act="kpick" data-w="${o.oldW}"`);
+ if(o.neg)it('bad','alert',`${o.neg} kayıtta ödenecek eksi`,`Kesinti/avans hakedişi aşıyor · ${isoWk(o.negW)}. hafta`,`data-act="kpick" data-w="${o.negW}"`);
+ if(o.dup)it('warn','copy',`${o.dup} mükerrer kurye satırı`,`Aynı haftada aynı kurye iki kez · ${isoWk(o.dupW)}. hafta`,`data-act="kpick" data-w="${o.dupW}"`);
+ if(o.noInv)it('warn','file',`${o.noInv} kayıtta fatura ayı yok`,`Geçmiş haftalar · en eski ${isoWk(o.noInvW)}. hafta`,`data-act="kgoinv" data-w="${o.noInvW}"`);
+ if(o.info)it(o.infoBad?'bad':'warn','users',`${o.info} kuryenin ödeme bilgisi eksik`,o.infoBad?`${o.infoBad} IBAN hatalı · toplu ödemede atlanır`:'Alıcı adı veya IBAN yok · son 8 hafta','data-act="kinfogo"');
+ if(o.eqNoN)it('bad','pkg','Kesilemeyen ekipman bedeli',`${km(o.eqNo)} · ${o.eqNoN} kurye, hakediş yok`,'data-act="eqgo" data-f="nopay"');
+ if(o.crit)it('warn','pkg',`${o.crit} üründe kritik stok`,esc(o.critL.slice(0,3).join(', '))+(o.critL.length>3?'…':''),'data-act="eqgo" data-f="all"');
+ if(!L.length)return `<section class="card span12 attn ok"><div class="atok">${ic('check',18)}<span><b>Kurye ve ekipman tarafında bekleyen iş yok.</b> Ödemeler, faturalar ve ödeme bilgileri tamam.</span></div></section>`;
+ return `<section class="card span12 attn"><div class="ch"><h2>Dikkat gerektirenler</h2><span class="chip">${L.length} konu</span></div><div class="atl">${L.join('')}</div></section>`}
 function vKurye(){if(KTAB==='info'&&CANEDIT)return vKInfo();const weeks=kWeeks(),cw=wkOf(ymdL(new Date())),lw=addD(cw,-7);
  if(!KW)KW=weeks.length?weeks.at(-1):lw;
- const w=KW,rows=kRows(w),list=kSort(kFilter(rows)),pt=kSum(kRows(addD(KW,-7))),dn=pt.n>0?(kSum(rows).n-pt.n)/pt.n*100:null,fl=list.length!==rows.length,ft=kSum(list),t=kSum(rows),m=wkMonth(w),mList=Object.values(S.couriers||{}).filter(k=>wkMonth(k.w)===m),mt=kSum(mList);
+ const w=KW,rows=kRows(w),list=kSort(kFilter(rows)),pt=kSum(kRows(addD(KW,-7))),dn=pt.n>0?(kSum(rows).n-pt.n)/pt.n*100:null,fl=list.length!==rows.length,ft=kSum(list),t=kSum(rows),m=wkMonth(w),mList=kMonthRows(m),mt=kSum(mList);
  const near=[...new Set([...weeks.filter(x=>wkMonth(x)===m),w])].sort();
  const s=S.settings||{},ci=s.ci&&S.items[s.ci],basis=s.cb==='net'?'net':'fatura',autoAmt=basis==='net'?mt.n:mt.fat-mt.ded;
- const names=[...new Set(Object.values(S.couriers||{}).map(k=>k.name))].sort((a,b)=>a.localeCompare(b,'tr'));
+ const names=KIX().names;
  const top=`<h1 class="sr">Kurye hakedişleri</h1>`;
  const invOpts=(k)=>{const ms=[addM(m,-1),m,addM(m,1)];return `<option value="">—</option>${ms.map(x=>`<option value="${x}" ${k.inv===x?'selected':''}>${esc(MN[+x.slice(5)-1])}</option>`).join('')}${k.inv&&k.inv!=='none'&&!ms.includes(k.inv)?`<option value="${esc(k.inv)}" selected>${esc(mLabel(k.inv))}</option>`:''}<option value="none" ${k.inv==='none'?'selected':''}>Faturasız</option>`};
  const mi=(k,f,ph='—')=>`<label class="money sm"><span>${esc(SYM)}</span><input class="inp" id="k-${esc(k.id)}-${f}" data-kf="${f}" data-kid="${esc(k.id)}" inputmode="decimal" autocomplete="off" enterkeyhint="next" value="${esc(fmtIn(k[f]||null))}" placeholder="${ph}" ${CANEDIT?'':'readonly'} aria-label="${esc(k.name)} ${esc(KCOL.find(x=>x[0]===f)?.[1]||f)}"></label>`;
@@ -936,15 +1041,16 @@ function mKImport(){KIMP=null;const weeks=[...new Set([...kWeeks(),KW,wkOf(ymdL(
 const ibanN=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 const ibanOk=s=>{const v=ibanN(s);if(!/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(v))return false;if(v.startsWith('TR')&&v.length!==26)return false;let m=0;for(const ch of v.slice(4)+v.slice(0,4)){const x=/\d/.test(ch)?ch:String(ch.charCodeAt(0)-55);for(const d of x)m=(m*10+(+d))%97}return m===1};
 const ibanF=s=>ibanN(s).replace(/(.{4})/g,'$1 ').trim();
-const kKey=n=>String(n||'').replace(/\s*\([^()]*\)\s*$/,'').replace(/\s+/g,' ').trim().toLocaleLowerCase('tr');
-const kInfo=n=>{const k=kKey(n);return Object.values(S.kinfo||{}).find(x=>kKey(x.name)===k)};
+const KKC=new Map();const kKey=n=>{const s=String(n||'');let v=KKC.get(s);if(v===undefined){v=s.replace(/\s*\([^()]*\)\s*$/,'').replace(/\s+/g,' ').trim().toLocaleLowerCase('tr');if(KKC.size>50000)KKC.clear();KKC.set(s,v)}return v};
+let KINS=null,KINV=null;const kInfo=n=>{if(KINS!==S.kinfo){KINS=S.kinfo;KINV=new Map();for(const x of Object.values(S.kinfo||{})){const k=kKey(x.name);if(!KINV.has(k))KINV.set(k,x)}}return KINV.get(kKey(n))};
 const kPlain=n=>String(n||'').replace(/\s*\([^()]*\)\s*$/,'').replace(/\s+/g,' ').trim();
 const kInfoSt=i=>!i||!i.iban||!i.payee?'miss':!ibanOk(i.iban)?'bad':'ok';
 let KTAB=ls.get('mh-ktab')||'pay',KIF={q:'',st:'all'},KIP=null;
 const kTabs=()=>{const miss=CANEDIT?kInfoRows().filter(r=>r.st!=='ok').length:0,eq=VIEW==='ekipman';return `<div class="seg ktabs" role="tablist" aria-label="Kurye bölümü"><button data-act="ktab" data-v="pay" aria-pressed="${!eq&&KTAB!=='info'}">Hakediş</button>${CANEDIT?`<button data-act="ktab" data-v="info" aria-pressed="${!eq&&KTAB==='info'}">Kurye bilgileri${miss?` <small class="kbadge">${miss}</small>`:''}</button>`:''}<button data-act="ktab" data-v="eq" aria-pressed="${eq}">Ekipman</button></div>`};
-function kInfoRows(){const names=new Map();for(const k of Object.values(S.couriers||{})){const key=kKey(k.name),p=names.get(key);if(!p||k.w>p.w)names.set(key,{name:k.name,w:k.w,n:(p?.n||0)+1});else p.n++}
+let KIRS=null,KIRK=null,KIRV=null;function kInfoRows(){if(KIRS===S.couriers&&KIRK===S.kinfo&&KIRV)return KIRV;KIRS=S.couriers;KIRK=S.kinfo;return KIRV=kInfoRows0()}
+function kInfoRows0(){const names=new Map();for(const k of Object.values(S.couriers||{})){const key=kKey(k.name),p=names.get(key);if(!p||k.w>p.w)names.set(key,{name:k.name,w:k.w,n:(p?.n||0)+1});else p.n++}
  for(const x of Object.values(S.kinfo||{})){const key=kKey(x.name);if(!names.has(key))names.set(key,{name:x.name,w:'',n:0})}
- return [...names.values()].map(r=>{const info=kInfo(r.name);return{...r,name:kPlain(info?.name||r.name),info,st:kInfoSt(info)}}).sort((a,b)=>a.name.localeCompare(b.name,'tr'))}
+ return [...names.values()].map(r=>{const info=kInfo(r.name);return{...r,name:kPlain(info?.name||r.name),info,st:kInfoSt(info)}}).sort((a,b)=>cmpTr(a.name,b.name))}
 function vKInfo(){const all=kInfoRows(),q=kKey(KIF.q),cnt={miss:all.filter(r=>r.st==='miss').length,bad:all.filter(r=>r.st==='bad').length,ok:all.filter(r=>r.st==='ok').length};
  const list=all.filter(r=>(!q||kKey(r.name).includes(q)||kKey(r.info?.payee).includes(q)||ibanN(r.info?.iban).includes(ibanN(KIF.q)))&&(KIF.st==='all'||(KIF.st==='todo'?r.st!=='ok':r.st===KIF.st)));
  const kpi=(l,v,cl='')=>`<div class="${cl}"><small>${l}</small><b class="nw">${v}</b></div>`;
@@ -995,20 +1101,21 @@ function eqStock(){const st={},hold={};for(const it of Object.values(S.eqi||{}))
  for(const s of Object.values(st)){s.depo=s.in+s.ret-s.out-s.loss;s.kurye=s.out-s.ret}
  const holders=Object.values(hold).map(h=>({...h,items:Object.fromEntries(Object.entries(h.items).filter(([,q])=>q!==0))})).filter(h=>Object.keys(h.items).length).sort((a,b)=>a.name.localeCompare(b.name,'tr'));
  return{st,holders}}
-function eqCour(){const cur=wkOf(ymdL(new Date())),pays=new Map(Object.values(S.couriers||{}).map(k=>[k.w+'|'+kKey(k.name),k])),{holders}=eqStock(),M=new Map();
+let EQCM=null;function eqCour(){const cur=wkOf(ymdL(new Date()));if(EQCM&&EQCM.c===S.couriers&&EQCM.e===S.eqc&&EQCM.m===S.eqm&&EQCM.cur===cur)return EQCM.v;const v=eqCour0(cur);EQCM={c:S.couriers,e:S.eqc,m:S.eqm,cur,v};return v}
+function eqCour0(cur){const pays={get:wk=>{const i=wk.indexOf('|'),r=kFind(wk.slice(0,i),wk.slice(i+1));return r.find(x=>kPrimary(x)[0]===x.id)||r[0]}},{holders}=eqStock(),M=new Map();
  const get=n=>{const k=kKey(n);let r=M.get(k);if(!r){r={name:n,moves:[],hold:{},holdN:0,total:0,done:0,inpay:0,plan:0,nopay:0,freeN:0,last:'',w:''};M.set(k,r)}return r};
  const chBy=new Map();for(const c of Object.values(S.eqc||{})){const p=pays.get(c.w+'|'+kKey(c.courier)),st=p?(p.paid?'done':'inpay'):c.w>=cur?'plan':'nopay',x={...c,st};const a=chBy.get(c.move)||[];a.push(x);chBy.set(c.move,a)}
  for(const m of Object.values(S.eqm||{})){if(m.kind!=='out'&&m.kind!=='return')continue;const r=get(m.courier),cs=m.kind==='out'?(chBy.get(m.id)||[]):[];r.moves.push({...m,charges:cs});if(String(m.date)>r.last)r.last=String(m.date);if(m.kind==='out'&&!cs.length)r.freeN++;
   for(const c of cs){r.total+=num(c.amount);r[c.st]+=num(c.amount);if(c.st==='inpay'||c.st==='nopay'||c.st==='plan')if(!r.w||c.w<r.w)r.w=c.w}}
  for(const h of holders){const r=M.get(kKey(h.name));if(r){r.hold=h.items;r.holdN=Object.values(h.items).reduce((a,b)=>a+b,0)}}
- {const latest=new Map();for(const k of Object.values(S.couriers||{})){const key=kKey(k.name),p=latest.get(key);if(!p||k.w>p.w)latest.set(key,k)}for(const [key,r] of M)if(latest.has(key))r.name=latest.get(key).name}
+ {const latest=KIX().lat;for(const [key,r] of M)if(latest.has(key))r.name=latest.get(key).name}
  for(const r of M.values())r.moves.sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(b.at||'').localeCompare(String(a.at||'')));
- return [...M.values()].sort((a,b)=>(b.nopay>0)-(a.nopay>0)||String(b.last).localeCompare(String(a.last))||a.name.localeCompare(b.name,'tr'))}
+ return [...M.values()].sort((a,b)=>(b.nopay>0)-(a.nopay>0)||String(b.last).localeCompare(String(a.last))||cmpTr(a.name,b.name))}
 function vEkipman(){const its=eqItems(),{st,holders}=eqStock(),mv=eqMoves(),today=ymdL(new Date());
  const tDepo=its.reduce((t,i)=>t+st[i.id].depo,0),tKur=its.reduce((t,i)=>t+st[i.id].kurye,0),crit=its.filter(i=>i.active!==false&&st[i.id].depo<=num(i.min)&&num(i.min)>0).length,neg=its.filter(i=>st[i.id].depo<0).length;
  const kpi=(l,v,cl='')=>`<div class="${cl}"><small>${l}</small><b class="nw">${v}</b></div>`;
  const iname=id=>S.eqi?.[id]?.name||'Silinmiş ürün';
- let h=`<datalist id="eqcour">${[...new Set([...Object.values(S.couriers||{}).map(k=>k.name),...holders.map(x=>x.name)])].sort((a,b)=>a.localeCompare(b,'tr')).map(n=>`<option value="${esc(n)}">`).join('')}</datalist><div class="grid"><section class="card span12 mbar kbar"><div class="mb1"><div class="mnav"><div class="mt" style="text-align:left"><h2>Ekipman stok</h2><small>${its.length} ürün · ${holders.length} kuryede ekipman var</small></div></div><div></div>
+ let h=`<datalist id="eqcour">${[...new Set([...KIX().names,...holders.map(x=>x.name)])].sort(cmpTr).map(n=>`<option value="${esc(n)}">`).join('')}</datalist><div class="grid"><section class="card span12 mbar kbar"><div class="mb1"><div class="mnav"><div class="mt" style="text-align:left"><h2>Ekipman stok</h2><small>${its.length} ürün · ${holders.length} kuryede ekipman var</small></div></div><div></div>
   <div class="mkpi">${kpi('Depoda',tDepo+' adet')}${kpi('Kuryelerde',tKur+' adet')}${(()=>{const C=eqCour(),kal=C.reduce((t,r)=>t+r.plan+r.inpay,0),np=C.reduce((t,r)=>t+r.nopay,0),dn=C.reduce((t,r)=>t+r.done,0);return kpi('Kesilen',km(dn))+kpi('Kesilecek',km(kal),kal?'k wait':'k')+(np?kpi('Kesilemeyen',km(np),'k bad'):'')})()}${kpi('Kritik stok',crit+(neg?` · ${neg} eksi`:''),crit||neg?'k wait':'')}</div></div>
   <div class="mb2">${kTabs()}<span class="mpc"></span><span class="mact">${CANEDIT?`<button class="btn sm" data-act="eqitem">${ic('plus',16)}Ürün ekle</button><button class="btn sm" data-act="eqmove" data-k="out" ${its.length?'':'disabled'}>Kuryeye ver</button><button class="btn sm lime" data-act="eqmove" data-k="in" ${its.length?'':'disabled'}>${ic('plus',16)}Stok girişi</button>`:''}</span></div></section>`;
  if(!its.length){h+=`<section class="card span12"><div class="empty"><b>Henüz ürün yok</b>Kask, çanta, mont, telefon gibi takip edeceğin ekipmanları ürün olarak ekle; sonra stok girişi ve kuryeye verme kaydı yapabilirsin.<br><br>${CANEDIT?`<button class="btn pri" data-act="eqitem">${ic('plus',16)}Ürün ekle</button>`:''}</div></section></div>`;return{top:'<h1 class="sr">Ekipman stok</h1>',body:h}}
@@ -1044,18 +1151,19 @@ function mEqMove(kind,item,courier){const its=eqItems().filter(i=>i.active!==fal
  const wk0=wkOf(today),wopts=Array.from({length:13},(_,j)=>addD(wk0,7*(j-4)));
  const needC=kind==='out'||kind==='return';
  modal({in:'Stok girişi',out:'Kuryeye ekipman ver',return:'Kuryeden iade al',loss:'Hurda / kayıp kaydı'}[kind],`<div class="seg eqkind" role="group" aria-label="İşlem">${Object.entries(EQK).map(([k,[l]])=>`<button type="button" data-act="eqkind" data-k="${k}" aria-pressed="${k===kind}">${l}</button>`).join('')}</div>
- <div class="row2">${needC?(()=>{const pool=kind==='return'?holders.map(x=>x.name):[...new Map([...Object.values(S.couriers||{}).map(k=>k.name),...Object.values(S.kinfo||{}).map(k=>k.name),...holders.map(x=>x.name)].map(n=>[kKey(n),n])).values()];pool.sort((a,b)=>a.localeCompare(b,'tr'));
+ <div class="row2">${needC?(()=>{const pool=kind==='return'?holders.map(x=>x.name):[...new Map([...KIX().names,...Object.values(S.kinfo||{}).map(k=>k.name),...holders.map(x=>x.name)].map(n=>[kKey(n),n])).values()];pool.sort(cmpTr);
    const cur=courier&&pool.find(n=>kKey(n)===kKey(courier)),hc=n=>{const x=holders.find(y=>kKey(y.name)===kKey(n));if(!x)return '';const t=Object.values(x.items).reduce((a,b)=>a+b,0);return ` (elinde ${t} adet)`};
    return `<div class="field"><label for="eqC">Kurye <small class="mute">· ${pool.length} kişi, A→Z</small></label><select class="inp" id="eqC" name="courier" ${courier?'':'autofocus'}><option value="">Kurye seç…</option>${pool.map(n=>`<option value="${esc(n)}" ${cur===n?'selected':''}>${esc(n)}${hc(n)}</option>`).join('')}${kind==='out'?'<option value="__new">+ Listede olmayan kurye…</option>':''}</select><input class="inp" id="eqC2" name="courier2" placeholder="Kurye adını yaz" autocomplete="off" hidden style="margin-top:8px"></div>`})():''}<div class="field"><label for="eqD">Tarih</label><input class="inp" id="eqD" name="date" type="date" value="${today}"></div></div>
  <div class="scroll" style="max-height:300px"><table class="eqmv"><thead><tr><th>Ürün</th><th class="num">Mevcut</th><th>Adet</th>${kind==='in'?'<th>Birim fiyat</th>':kind==='out'?'<th>Kuryeye birim fiyat</th>':''}</tr></thead><tbody>${rows}</tbody></table></div>
  ${kind==='out'?`<div class="eqded"><label class="chk"><input type="checkbox" name="ded" checked> <b>Bedeli hakedişinden düş</b></label><div class="row2"><div class="field"><label for="eqI">Taksit</label><select class="inp" id="eqI" name="inst">${[1,2,3,4,5,6,7,8].map(n=>`<option value="${n}">${n===1?'Tek seferde':n+' haftalık taksit'}</option>`).join('')}</select></div><div class="field"><label for="eqW">İlk kesinti haftası</label><select class="inp" id="eqW" name="sw">${wopts.map(x=>`<option value="${x}" ${x===wk0?'selected':''}>${isoWk(x)}. hafta · ${esc(wkLabel(x))}${x===wk0?' (bu hafta)':''}</option>`).join('')}</select></div></div><p class="fine" id="eqdp" style="margin:0"></p><div id="eqhk"></div></div>`:''}
+ ${kind==='in'?`<label class="chk eqexp"><input type="checkbox" name="asexp" ${ls.get('mh-eqexp')?'checked':''}> <span><b>Gider olarak da kaydet</b><small class="mute">Toplam tutar, tarihindeki ayın tek seferlik gideri olur; Panel ve rapora yansır. Ekipmanı aylık kalemlerde ayrıca giriyorsan işaretleme.</small></span></label>`:''}
  <div class="field" style="margin-top:12px"><label for="eqNt">Not (isteğe bağlı)</label><input class="inp" id="eqNt" name="note" placeholder="${kind==='in'?'Ör. tedarikçi, fatura no':kind==='loss'?'Ör. hasarlı, kayboldu':'Ör. beden, seri no'}"></div>`,
  {ok:{in:'Girişi kaydet',out:'Teslim et',return:'İadeyi kaydet',loss:'Kaydet'}[kind],open:m=>{const sel=m.querySelector('#eqC'),inp=m.querySelector('#eqC2');if(sel&&inp)sel.addEventListener('change',()=>{inp.hidden=sel.value!=='__new';if(!inp.hidden)inp.focus()});
    const dp=m.querySelector('#eqdp');if(dp){const upd=()=>{let tot=0;for(const i of its){const q=parseInt(m.querySelector(`[name="q_${i.id}"]`)?.value,10)||0,pr=parseMoney(m.querySelector(`[name="p_${i.id}"]`)?.value)||0;tot+=q*pr}const n=+m.querySelector('#eqI').value,w=m.querySelector('#eqW').value,on=m.querySelector('[name=ded]').checked;
      m.querySelector('.eqded').classList.toggle('off',!on);dp.innerHTML=!on?'Kesinti yapılmayacak; ekipman ücretsiz teslim edilir.':tot>0?`Toplam <b>${km(tot)}</b> → ${n>1?`${n} × ${km(tot/n)} · ${isoWk(w)}.–${isoWk(addD(w,7*(n-1)))}. hafta`:`${isoWk(w)}. hafta hakedişinden tek seferde`}`:'Adet ve birim fiyat girince kesinti planı burada görünür.';
      const hk=m.querySelector('#eqhk');if(hk){const sv=m.querySelector('#eqC')?.value||'',cn=(sv==='__new'?m.querySelector('#eqC2')?.value:sv)||'';
       if(!cn.trim()||!on||tot<=0){hk.innerHTML='';}else{const per=n>1?Math.floor(tot/n*100)/100:tot,last=n>1?r2(tot-per*(n-1)):tot,rows=[];let worst=null;
-       for(let j=0;j<n;j++){const wk=addD(w,7*j),amt=j<n-1?per:last,pr=Object.values(S.couriers||{}).filter(k=>k.w===wk&&kKey(k.name)===kKey(cn)),k=pr.find(x=>kPrimary(x)[0]===x.id)||pr[0];
+       for(let j=0;j<n;j++){const wk=addD(w,7*j),amt=j<n-1?per:last,pr=kFind(wk,cn),k=pr.find(x=>kPrimary(x)[0]===x.id)||pr[0];
         let st,cls;if(!k){st=wk<wkOf(today)?'Hakediş yok — kesilemez':'Hakediş henüz girilmedi';cls=wk<wkOf(today)?'bad':'na'}else if(k.paid){st='Hakediş ödendi — kesilemez';cls='bad'}else{const c=kCalc(k),after=r2(c.pay-amt);st=`Ödenecek ${km(c.pay)} → kesinti sonrası <b>${kn(after)}</b>`;cls=after<0?'bad':after<c.pay*0.25?'warn':'ok';if(after<0&&(!worst||after<worst.after))worst={wk,after,pay:c.pay,amt}}
         rows.push(`<div class="hkr ${cls}"><span>${isoWk(wk)}. hf · ${esc(wkLabel(wk))}</span><span>taksit ${km(amt)}</span><span>${st}</span></div>`)}
        hk.innerHTML=`<div class="hk"><div class="hkt">${esc(kPlain(cn))} · haftalık hakediş kontrolü</div>${rows.join('')}${worst?`<p class="hkw">⚠ ${isoWk(worst.wk)}. hafta hakedişi (${km(worst.pay)}) taksitten (${km(worst.amt)}) düşük; ödenecek tutar eksiye düşer (${kn(worst.after)}). Taksit sayısını artır veya ilk kesinti haftasını ileri al.</p>`:rows.some(r=>r.includes('class="hkr bad"'))?'<p class="hkw">⚠ Bazı haftalarda kesinti yapılamayacak; ilk kesinti haftasını değiştir.</p>':''}</div>`}}};const fm=m.querySelector('.sheet');fm.addEventListener('input',upd);fm.addEventListener('change',upd);upd()}},submit:f=>{const c=String((f.courier==='__new'?f.courier2:f.courier)||'').trim();if(needC&&!c)return merr('Kurye adı gerekli.');const date=f.date||today,list=[];
@@ -1068,11 +1176,12 @@ function mEqMove(kind,item,courier){const its=eqItems().filter(i=>i.active!==fal
     const pr=kind==='out'?parseMoney(f['p_'+i.id]):null;if(Number.isNaN(pr)||(pr!==null&&pr<0))return merr(`${i.name}: kuryeye fiyatı anlaşılamadı.`);
     list.push({id:uid(),item:i.id,kind,qty:q,date,courier:needC?c:'',cost:cost||0,note:String(f.note||'').trim(),at:new Date().toISOString(),_pr:pr||0,_nm:i.name})}
    if(!list.length)return merr('En az bir ürün için adet gir.');
-   const ch=[];if(kind==='out'&&f.ded){{const n=Math.max(1,Math.min(8,parseInt(f.inst,10)||1)),sw=f.sw||wkOf(date);for(let j=0;j<n;j++){const w=addD(sw,7*j),pr=Object.values(S.couriers||{}).find(k=>k.w===w&&kKey(k.name)===kKey(c));if(pr?.paid)return merr(`${isoWk(w)}. haftanın hakedişi zaten ödendi; kesinti o haftaya yazılamaz. İlk kesinti haftasını ileri al.`)}}const n=Math.max(1,Math.min(8,parseInt(f.inst,10)||1)),sw=f.sw||wkOf(date);for(const mv of list){const tot=r2(mv.qty*mv._pr);if(tot<=0)continue;const base=Math.floor(tot/n*100)/100;for(let j=0;j<n;j++){const amt=j<n-1?base:r2(tot-base*(n-1));ch.push({id:uid(),move:mv.id,courier:c,w:addD(sw,7*j),amount:amt,note:`${mv._nm}${mv.qty>1?' ×'+mv.qty:''}${n>1?` · ${j+1}/${n}`:''}`})}}}
-   if(ch.length){const sh=$('#modal .sheet'),neg=[];const byW=new Map();for(const x of ch)byW.set(x.w,(byW.get(x.w)||0)+x.amount);for(const [wk,amt] of byW){const pr=Object.values(S.couriers||{}).filter(k=>k.w===wk&&kKey(k.name)===kKey(c)),k=pr.find(x=>kPrimary(x)[0]===x.id)||pr[0];if(k&&!k.paid&&kCalc(k).pay-amt<0)neg.push(`${isoWk(wk)}. hafta (hakediş ${km(kCalc(k).pay)}, kesinti ${km(amt)})`)}
+   const ch=[];if(kind==='out'&&f.ded){{const n=Math.max(1,Math.min(8,parseInt(f.inst,10)||1)),sw=f.sw||wkOf(date);for(let j=0;j<n;j++){const w=addD(sw,7*j),pr=(r=>r.find(x=>kPrimary(x)[0]===x.id)||r[0])(kFind(w,c));if(pr?.paid)return merr(`${isoWk(w)}. haftanın hakedişi zaten ödendi; kesinti o haftaya yazılamaz. İlk kesinti haftasını ileri al.`)}}const n=Math.max(1,Math.min(8,parseInt(f.inst,10)||1)),sw=f.sw||wkOf(date);for(const mv of list){const tot=r2(mv.qty*mv._pr);if(tot<=0)continue;const base=Math.floor(tot/n*100)/100;for(let j=0;j<n;j++){const amt=j<n-1?base:r2(tot-base*(n-1));ch.push({id:uid(),move:mv.id,courier:c,w:addD(sw,7*j),amount:amt,note:`${mv._nm}${mv.qty>1?' ×'+mv.qty:''}${n>1?` · ${j+1}/${n}`:''}`})}}}
+   if(ch.length){const sh=$('#modal .sheet'),neg=[];const byW=new Map();for(const x of ch)byW.set(x.w,(byW.get(x.w)||0)+x.amount);for(const [wk,amt] of byW){const pr=kFind(wk,c),k=pr.find(x=>kPrimary(x)[0]===x.id)||pr[0];if(k&&!k.paid&&kCalc(k).pay-amt<0)neg.push(`${isoWk(wk)}. hafta (hakediş ${km(kCalc(k).pay)}, kesinti ${km(amt)})`)}
     if(neg.length&&sh&&sh.dataset.negok!=='1'){sh.dataset.negok='1';return merr(`Kesinti hakedişi aşıyor: ${neg.join(', ')}. Ödenecek tutar eksiye düşer. Yine de kaydetmek için tekrar bas ya da taksit/haftayı değiştir.`)}}
+   if(kind==='in'){ls.set('mh-eqexp',!!f.asexp);if(f.asexp){const tot=r2(list.reduce((t,x)=>t+x.qty*num(x.cost),0));if(tot>0){const eid=uid();put('entries',eid,{id:eid,date,type:'out',name:'Ekipman alımı: '+list.map(x=>x._nm+(x.qty>1?' ×'+x.qty:'')).join(', ').slice(0,120),amount:tot,note:String(f.note||'').trim()||'Ekipman stok girişi'});toast(`${km(tot)} gider olarak kaydedildi`)}else toast('Birim fiyat girilmediği için gider kaydı oluşmadı')}}
    for(const mv of list){delete mv._pr;delete mv._nm}
-   Promise.resolve(putMany('eqm',list)).then(()=>{if(ch.length)putMany('eqc',ch)});if(ch.length)toast(`Hakedişten düşülecek: ${km(ch.reduce((t,x)=>t+x.amount,0))}${ch.length>list.length?' (taksitli)':''}`);toast(`${list.reduce((t,x)=>t+x.qty,0)} adet · ${EQK[kind][0].toLowerCase()}`)}})}
+   Promise.resolve(putMany('eqm',list)).then(ok=>{if(ok!==false&&ch.length)putMany('eqc',ch)});if(ch.length)toast(`Hakedişten düşülecek: ${km(ch.reduce((t,x)=>t+x.amount,0))}${ch.length>list.length?' (taksitli)':''}`);toast(`${list.reduce((t,x)=>t+x.qty,0)} adet · ${EQK[kind][0].toLowerCase()}`)}})}
 
 /* ---------- DEMİRBAŞ ---------- */
 function vDemirbas(){const c=C(),all=Object.values(S.assets).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
@@ -1126,20 +1235,27 @@ function donut(rows){const t=ISADMIN?rows.reduce((s,r)=>s+Math.max(0,num(r.p.sha
 
 /* ---------- RAPOR (A4) ---------- */
 function vRapor(){RP=fixP(RP||P);
- const top=`<div><h1>PDF rapor</h1><p>A4, sunum düzeninde: özet, aylık performans, kalemler ve demirbaş, ortak hesapları.</p></div>`;
+ const top=`<div><h1>PDF rapor</h1><p>A4, sunum düzeninde: özet, aylık performans, kalemler ve demirbaş, ortak hesapları, kurye hakedişleri ve ekipman.</p></div>`;
  const h=`<div class="grid"><section class="card span12"><div class="ch"><h2>Rapor dönemi</h2><div class="r">${perCtl(RP,'RP')}<button class="btn pri" data-act="pdf" id="pdfBtn">${ic('dl',18)}PDF indir</button></div></div><p class="fine" id="pdfMsg" style="margin:0">Önizleme aşağıda. Dosya A4 dikey ve yüksek çözünürlükte oluşturulur.</p></section><div class="span12 pages" id="pages"></div></div>`;
  return{top,body:h,after:()=>drawPreview()}}
 let PVT=0;
 async function drawPreview(){const box=$('#pages');if(!box)return;const tk=++PVT;await fontsReady();if(tk!==PVT||!$('#pages'))return;
  const R=repData(RP),fns=pageFns(R);const cw=Math.min(box.clientWidth,420),k=Math.min(2.2,Math.max(1,cw*(window.devicePixelRatio||1)/595));
- box.innerHTML=fns.map((f,i)=>`<figure><canvas width="${Math.round(595*k)}" height="${Math.round(842*k)}" aria-label="Rapor sayfası ${i+1}"></canvas><figcaption>Sayfa ${i+1} · ${['Özet','Aylık performans','Kalemler ve demirbaş','Ortaklar ve hissedarlar'][i]}</figcaption></figure>`).join('');
+ box.innerHTML=fns.map((f,i)=>`<figure><canvas width="${Math.round(595*k)}" height="${Math.round(842*k)}" aria-label="Rapor sayfası ${i+1}"></canvas><figcaption>Sayfa ${i+1} · ${PGN.get(f)||''}</figcaption></figure>`).join('');
  [...box.querySelectorAll('canvas')].forEach((cv,i)=>{const ctx=cv.getContext('2d');ctx.setTransform(k,0,0,k,0,0);fns[i](ctx,R,i+1,fns.length)})}
 let FR=null;function fontsReady(){return FR=FR||Promise.race([Promise.all(['400','600','700','800'].map(w=>document.fonts.load(`${w} 16px "Plus Jakarta Sans"`))).catch(()=>{}),new Promise(r=>setTimeout(r,2500))])}
 function repData(p){const c=C(),ms=pMonths(p),a=agg(ms),s=S.settings||{};
  let tm=ms.length>=3?ms.slice(-24):mRange(addM(ms.at(-1)||curM(),-5),ms.at(-1)||curM()).filter(m=>c.byM[m]);
  const set=new Set(ms),assets=Object.values(S.assets).filter(x=>set.has(String(x.date).slice(0,7))).sort((x,y)=>String(x.date).localeCompare(String(y.date)));
  const pays=Object.values(S.payments).filter(x=>set.has(payM(x))).sort((x,y)=>String(y.date).localeCompare(String(x.date)));
- return{company:s.name||'Şirketim',period:pLabel(p),ms,a,rows:ms.map(m=>c.byM[m]),tm:tm.map(m=>c.byM[m]),bd:breakdown(ms),assets,pc:pcalc(ms),pays,miss:a.miss}}
+ return{company:s.name||'Şirketim',period:pLabel(p),ms,a,rows:ms.map(m=>c.byM[m]),tm:tm.map(m=>c.byM[m]),bd:breakdown(ms),assets,pc:pcalc(ms),pays,miss:a.miss,kur:repKur(ms)}}
+function repKur(ms){const X=KIX(),set=new Set(ms),list=ms.flatMap(m=>X.byM.get(m)||[]),byWeek=ms.length===1,cur=wkOf(ymdL(new Date()));
+ const g=new Map();for(const k of list){const key=byWeek?k.w:wkMonth(k.w);let a=g.get(key);if(!a)g.set(key,a=[]);a.push(k)}
+ const rows=[...g.keys()].sort().map(key=>{const l=g.get(key);return{l:byWeek?`${isoWk(key)}. hf · ${wkLabel(key)}`:mLabel(key),c:new Set(l.map(k=>kKey(k.name))).size,t:kSum(l)}});
+ const t=kSum(list),paid=r2(t.pay-t.open);let tev=0,tevN=0;for(const m of ms){const v=tevM(m);tev+=v.t;tevN+=v.n}
+ const eq={done:0,inpay:0,plan:0,nopay:0};for(const c of Object.values(S.eqc||{})){if(!set.has(wkMonth(c.w)))continue;const r=kFind(c.w,c.courier),k=r.find(x=>kPrimary(x)[0]===x.id)||r[0];eq[k?(k.paid?'done':'inpay'):c.w>=cur?'plan':'nopay']+=num(c.amount)}
+ const {st}=eqStock(),items=Object.values(S.eqi||{}).filter(i=>i.active!==false).sort((a,b)=>num(a.order)-num(b.order)||cmpTr(a.name,b.name)).map(i=>({name:i.name,depo:st[i.id]?.depo||0,kurye:st[i.id]?.kurye||0,min:num(i.min)}));
+ return{rows,byWeek,t,paid,open:t.open,openN:t.openN,weeks:new Set(list.map(k=>k.w)).size,cour:new Set(list.map(k=>kKey(k.name))).size,tev:r2(tev),tevN,eq,items}}
 const K={ink:'#16171a',lime:'#d4f25a',lime2:'#eef8c8',sun:'#ffd24d',sun2:'#fff1c2',coral:'#ff6f4f',neg:'#cc3b1f',pos:'#3f6b00',paper:'#f5f4ef',line:'#e4e2dc',mute:'#66686d',w:'#ffffff'};
 const FF='"Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
 function rr(x,y,w,h,r){r=Math.max(0,Math.min(r,Math.abs(w)/2,Math.abs(h)/2));const p=new Path2D();p.moveTo(x+r,y);p.arcTo(x+w,y,x+w,y+h,r);p.arcTo(x+w,y+h,x,y+h,r);p.arcTo(x,y+h,x,y,r);p.arcTo(x,y,x+w,y,r);p.closePath();return p}
@@ -1157,7 +1273,8 @@ const PW=595,PH=842;
 function frame(ctx,R,i,n,title,sub){const g=G(ctx);g.box(0,0,PW,PH,0,K.w);g.t(title,24,70,{sz:24,w:800});g.t(sub,24,90,{sz:10,c:K.mute,max:330});
  g.t(R.company,571,62,{sz:9.5,w:700,al:'right',max:200});g.t(R.period,571,76,{sz:9.5,c:K.mute,al:'right'});
  g.ln(24,806,571,806,K.line);g.t(R.company+' · Yönetim raporu',24,824,{sz:8.5,c:K.mute,max:400});g.t(i+' / '+n,571,824,{sz:8.5,c:K.mute,al:'right'});return g}
-function pageFns(R){const f=[pg1,pg2,pg3];if(R.pc.rows.length)f.push(pg4);return f}
+const PGN=new Map();
+function pageFns(R){if(!PGN.size)[[pg1,'Özet'],[pg2,'Aylık performans'],[pg3,'Kalemler ve demirbaş'],[pg4,'Ortaklar ve hissedarlar'],[pg5,'Kurye ve ekipman']].forEach(([f,n])=>PGN.set(f,n));const f=[pg1,pg2,pg3];if(R.pc.rows.length)f.push(pg4);if(R.kur&&(R.kur.rows.length||R.kur.items.length))f.push(pg5);return f}
 const cmpk=v=>CMP.format(v);
 function pg1(ctx,R,i,n){const g=G(ctx),a=R.a;g.box(0,0,PW,PH,0,K.w);
  ctx.save();ctx.clip(rr(18,18,PW-36,340,24));g.box(18,18,PW-36,340,0,K.ink);g.circ(PW-30,36,150,K.lime);g.circ(PW-150,300,44,K.sun);
@@ -1224,6 +1341,23 @@ function pg4(ctx,R,i,n){const g=frame(ctx,R,i,n,'Ortaklar ve hissedarlar','Pay o
  const tE=pc.rows.reduce((s,r)=>s+r.ent,0),tP=pc.rows.reduce((s,r)=>s+r.paid,0);g.box(18,y,559,24,6,K.lime2);g.t('Toplam',28,y+16,{sz:9.5,w:800});g.t(money(tE),352,y+16,{sz:9.5,w:800,al:'right'});g.t(money(tP),448,y+16,{sz:9.5,w:800,al:'right'});g.t(nmoney(tE-tP),566,y+16,{sz:9.5,w:800,al:'right'});y+=48;
  if(R.pays.length&&y<700){g.t('Son ödemeler',20,y,{sz:13,w:800});y+=12;const max=Math.max(1,Math.floor((768-y)/19));R.pays.slice(0,max).forEach(x=>{const p=S.partners[x.pid];g.t(dLabel(x.date),28,y+13,{sz:9,c:K.mute});g.t(p?p.name:'Silinmiş kişi',100,y+13,{sz:9,w:600,max:140});g.t((x.per?mLabel(x.per)+' · ':'')+(x.note||''),250,y+13,{sz:9,c:K.mute,max:200});g.t((x.dir==='in'?'Tahsilat ':'')+money(x.amount),566,y+13,{sz:9,w:700,al:'right'});g.ln(28,y+19,566,y+19,K.line,.6);y+=19})}
  g.wrap('Bu rapor yönetim amaçlıdır. Kâr payı dağıtımı, vergi kesintileri ve ortak cari hesapları için mali müşavir onayı gerekir.',24,786,540,11,{sz:8,c:K.mute},2)}
+function pg5(ctx,R,i,n){const k=R.kur,g=frame(ctx,R,i,n,'Kurye hakedişleri ve ekipman',k.rows.length?`${k.weeks} hafta · ${k.cour} kurye · haftalar bittikleri aya yazılır`:'Bu dönemde kurye hakedişi yok');let y=106;
+ if(k.rows.length){g.box(18,y,559,92,18,K.ink);const fx=[["KDV'siz hakediş",money(k.t.n)],['Fatura − kesinti',money(k.t.fat-k.t.ded)],['Ödenen',money(k.paid)],[k.openN?`Bekleyen (${k.openN})`:'Bekleyen',money(k.open)]];
+  fx.forEach(([l,v],j)=>{const x=38+j*136;g.t(l,x,134,{sz:9,w:600,c:'#b9bbbf',max:126});g.t(v,x,170,{sz:16,w:800,c:j===3?(k.open>0.5?K.sun:K.lime):'#fff',max:128})});
+  y=232;g.t(k.byWeek?'Haftalara göre':'Aylara göre',20,y,{sz:13,w:800});y+=18;
+  const cols=[[28,'left',k.byWeek?'Hafta':'Ay'],[176,'right','Kurye'],[258,'right',"KDV'siz"],[340,'right','Fatura'],[410,'right','Avans'],[484,'right','Kesinti'],[566,'right','Ödenecek']];cols.forEach(([x,al,l])=>g.t(l,x,y,{sz:8.5,w:700,c:K.mute,al}));y+=8;
+  const max=k.byWeek?6:14,rs=k.rows.length>max?k.rows.slice(-max):k.rows;
+  rs.forEach((r,j)=>{if(j%2===0)g.box(18,y,559,22,6,K.paper);const yy=y+15;g.t(r.l,28,yy,{sz:9.5,w:700,max:135});g.t(String(r.c),176,yy,{sz:9.5,al:'right'});g.t(money(r.t.n),258,yy,{sz:9.5,al:'right'});g.t(money(r.t.fat),340,yy,{sz:9.5,al:'right'});g.t(money(r.t.adv),410,yy,{sz:9.5,al:'right'});g.t(money(r.t.ded),484,yy,{sz:9.5,al:'right'});g.t(money(r.t.pay),566,yy,{sz:9.5,w:800,al:'right'});y+=22});
+  g.box(18,y,559,24,6,K.lime2);g.t('Toplam',28,y+16,{sz:9.5,w:800});g.t(money(k.t.n),258,y+16,{sz:9.5,w:800,al:'right'});g.t(money(k.t.fat),340,y+16,{sz:9.5,w:800,al:'right'});g.t(money(k.t.adv),410,y+16,{sz:9.5,w:800,al:'right'});g.t(money(k.t.ded),484,y+16,{sz:9.5,w:800,al:'right'});g.t(money(k.t.pay),566,y+16,{sz:9.5,w:800,al:'right'});y+=34;
+  if(k.rows.length>max){g.t(`Tabloda son ${max} ${k.byWeek?'hafta':'ay'} gösteriliyor; toplamlar tüm dönemi kapsar.`,24,y,{sz:8.5,c:K.mute});y+=16}
+  const notes=[`Kesinti sütunu ekipman taksitlerini de içerir${k.t.eq>0.5?` (${money(k.t.eq)})`:''}.`,k.tevN?`Fatura ayı bu döneme düşen ${k.tevN} kurye faturasının KDV tevkifatı (2/10): ${money(k.tev)}.`:'',k.t.noInv?`${k.t.noInv} kayıtta fatura ayı işaretlenmemiş.`:''].filter(Boolean);
+  y=g.wrap(notes.join(' '),24,y+4,540,12,{sz:9,c:K.mute},4)+10}
+ if(k.items.length&&y<650){g.t('Ekipman',20,y+14,{sz:13,w:800});y+=26;
+  const e=k.eq,fx=[['Dönemde kesilen',money(e.done)],['Kesilecek',money(e.inpay+e.plan)],['Kesilemeyen',money(e.nopay)]];
+  fx.forEach(([l,v],j)=>{const x=18+j*188;g.box(x,y,180,50,12,j===2&&e.nopay>0.5?K.sun2:K.paper);g.t(l,x+14,y+20,{sz:8.5,w:600,c:K.mute});g.t(v,x+14,y+40,{sz:13,w:800,max:156})});y+=66;
+  const cols=[[28,'left','Ürün'],[330,'right','Depoda'],[430,'right','Kuryelerde'],[566,'right','Durum']];cols.forEach(([x,al,l])=>g.t(l,x,y,{sz:8.5,w:700,c:K.mute,al}));y+=8;
+  const room=Math.max(1,Math.floor((780-y)/20));k.items.slice(0,room).forEach((it,j)=>{if(j%2===0)g.box(18,y,559,20,6,K.paper);const yy=y+14,crit=it.min>0&&it.depo<=it.min;g.t(it.name,28,yy,{sz:9.5,w:600,max:280});g.t(String(it.depo),330,yy,{sz:9.5,al:'right',c:it.depo<0?K.neg:K.ink});g.t(String(it.kurye),430,yy,{sz:9.5,al:'right'});g.t(it.depo<0?'Eksi stok':crit?`Kritik (min ${it.min})`:it.depo===0?'Stok yok':'Yeterli',566,yy,{sz:9,w:700,al:'right',c:crit||it.depo<=0?K.neg:K.mute});y+=20})}
+ g.wrap('Kurye tutarları hakediş kayıtlarından gelir; fatura tutarı KDV dahil ve 2/10 tevkifat sonrası (%16) değerdir. Faturasız işaretli kayıtlarda KDV uygulanmaz.',24,786,540,11,{sz:8,c:K.mute},2)}
 async function makePdf(title){const R=repData(RP),fns=pageFns(R),k=2.5,imgs=[];await fontsReady();
  for(let j=0;j<fns.length;j++){const cv=document.createElement('canvas');cv.width=Math.round(PW*k);cv.height=Math.round(PH*k);const ctx=cv.getContext('2d');ctx.setTransform(k,0,0,k,0,0);fns[j](ctx,R,j+1,fns.length);
   const bl=await new Promise(r=>cv.toBlob(r,'image/jpeg',0.9));imgs.push({b:new Uint8Array(await bl.arrayBuffer()),w:cv.width,h:cv.height});cv.width=cv.height=1}
@@ -1250,6 +1384,7 @@ function vAyarlar(){const s=S.settings||{},live=MODE==='live',ro=live&&!ISADMIN,
  <div class="field"><label for="sDist">Ortak hak edişi neye göre hesaplansın?</label><select class="inp" id="sDist" name="dist">${Object.entries(DIST).map(([k,l])=>`<option value="${k}" ${(s.dist||'in')===k?'selected':''}>${l}</option>`).join('')}</select><span class="help">Demirbaş dahil kâr, kasadan gerçekten çıkan parayı hesaba katar; dağıtım için en temkinli seçenektir.</span></div>
  <div class="row2"><div class="field"><label for="sTax">Vergi / karşılık oranı (%)</label><input class="inp" id="sTax" name="tax" inputmode="decimal" value="${esc(fmtIn(s.tax||0))}"><span class="help">Dağıtımdan önce ayrılacak pay. Oranı mali müşavirinle belirle.</span></div>
  <div class="field"><label for="sDay">Hatırlatma günü</label><input class="inp" id="sDay" name="rday" type="number" min="1" max="28" inputmode="numeric" value="${esc(num(s.rday)||1)}"><span class="help">Geçen ayın verisi her ayın bu gününden itibaren “eksik” sayılır.</span></div></div>
+ <div class="field"><label for="sCi">Kurye hakedişlerinin yazılacağı gider kalemi</label><select class="inp" id="sCi" name="ci"><option value="">— Aylık verilere aktarma —</option>${Object.values(S.items).filter(i=>i.type!=='in').sort((a,b)=>cmpTr(a.name,b.name)).map(i=>`<option value="${esc(i.id)}" ${s.ci===i.id?'selected':''}>${esc(i.name)}</option>`).join('')}</select><span class="help">Haftalık hakediş toplamı bu kalemin aylık tutarı olur. Kalemi değiştirirsen hakediş olan aylarda yeni kalemin tutarı otomatik değerle yer değiştirir.</span></div>
  <div class="field"><label for="sCb">Kurye Ödemeleri kalemine yazılacak tutar</label><select class="inp" id="sCb" name="cb"><option value="fatura" ${(s.cb||'fatura')==='fatura'?'selected':''}>Fatura tutarı (KDV'siz × 1,16, kesinti düşülmüş)</option><option value="net" ${s.cb==='net'?'selected':''}>KDV'siz hakediş</option></select><span class="help">Kurye hakediş ekranındaki haftalar, haftanın bittiği ayın “Kurye Ödemeleri” tutarı olarak Aylık verilere otomatik yazılır. Elle girilmiş aylara, o ay için haftalık kayıt girilene kadar dokunulmaz.</span></div>
  <p class="err" id="sErr"></p><button class="btn pri" type="submit">${ic('check',18)}Kaydet</button></fieldset></form></section>
  <section class="card span5"><div class="ch"><h2>Hesap</h2></div><div class="sum"><div><span>Giriş yapan</span><b>${esc(ME||'—')}</b></div><div><span>E-posta</span><b style="overflow-wrap:anywhere;white-space:normal;text-align:right">${esc(me||'—')}</b></div><div><span>Yetki</span><b>${live?esc(ROLES[ROLE]||'—'):'Örnek mod'}</b></div><div><span>Kayıt yeri</span><b>${live?'Supabase (nur-takip)':'Kaydedilmiyor'}</b></div></div>
@@ -1383,7 +1518,11 @@ const A={
 
  oview:el=>{OVIEW=el.dataset.v;ls.set('mh-oview',OVIEW);dirty()},
  kweek:el=>{KW=addD(KW,7*(+el.dataset.n));KSEL.clear();dirty()},
- kpick:el=>{if(!$('#modal').hidden)closeModal();if(KW!==el.dataset.w)KSEL.clear();KW=el.dataset.w;if(location.hash!=='#kurye')location.hash='#kurye';else dirty();scrollTo({top:0,behavior:'smooth'})},
+ kgoinv:el=>{KF={...KF,inv:'unset',pay:'all'};ls.set('mh-kf',KF);KTAB='pay';ls.set('mh-ktab',KTAB);A.kpick(el)},
+ kinfogo:()=>{closeModal();KTAB='info';KIF={q:'',st:'todo'};ls.set('mh-ktab',KTAB);if(location.hash!=='#kurye')location.hash='#kurye';else dirty();scrollTo({top:0})},
+ eqgo:el=>{EQCF=el.dataset.f||'all';EQCALL=true;if(location.hash!=='#ekipman')location.hash='#ekipman';else dirty();scrollTo({top:0})},
+ tvset:el=>{if(!guard())return;setMonthVal(SELM,el.dataset.i,num(el.dataset.v));toast('Tevkifat tutarı yazıldı')},
+ kpick:el=>{if(!$('#modal').hidden)closeModal();if(KW!==el.dataset.w)KSEL.clear();KW=el.dataset.w;if(KTAB!=='pay'){KTAB='pay';ls.set('mh-ktab',KTAB)}if(location.hash!=='#kurye')location.hash='#kurye';else dirty();scrollTo({top:0,behavior:'smooth'})},
  khist:el=>mKHist(el.dataset.name),
  ui:el=>{setUI(el.dataset.k,el.dataset.v);el.parentNode.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===el)))},
  uitheme:()=>{const r=document.documentElement,dk=r.dataset.theme==='dark'||(!r.dataset.theme&&matchMedia('(prefers-color-scheme: dark)').matches);setUI('theme',dk?'light':'dark')},
@@ -1396,7 +1535,7 @@ const A={
  eqmove:el=>guard()&&mEqMove(el.dataset.k,el.dataset.i,el.dataset.c),
  eqkind:el=>{const m=$('#modal'),sv=m.querySelector('[name=courier]')?.value||'',c=sv==='__new'?(m.querySelector('[name=courier2]')?.value||''):sv;closeModal();mEqMove(el.dataset.k,'',c)},
  eqall:()=>{EQALL=true;dirty()},eqcall:()=>{EQCALL=true;dirty()},
- eqcmv:el=>{const c=S.eqc[el.dataset.id];if(!c||!CANEDIT)return;const d=+el.dataset.n,paidW=w=>Object.values(S.couriers||{}).some(k=>k.w===w&&k.paid&&kKey(k.name)===kKey(c.courier));let nw=c.w,sk=0;for(let j=0;j<26;j++){nw=addD(nw,7*d);if(!paidW(nw))break;sk++}if(paidW(nw)){toast('Uygun hafta bulunamadı');return}put('eqc',c.id,{...c,w:nw});toast(`Kesinti ${isoWk(nw)}. haftaya taşındı${sk?` (ödenmiş ${sk} hafta atlandı)`:''}`)},
+ eqcmv:el=>{const c=S.eqc[el.dataset.id];if(!c||!CANEDIT)return;const d=+el.dataset.n,paidW=w=>kFind(w,c.courier).some(k=>k.paid);let nw=c.w,sk=0;for(let j=0;j<26;j++){nw=addD(nw,7*d);if(!paidW(nw))break;sk++}if(paidW(nw)){toast('Uygun hafta bulunamadı');return}put('eqc',c.id,{...c,w:nw});toast(`Kesinti ${isoWk(nw)}. haftaya taşındı${sk?` (ödenmiş ${sk} hafta atlandı)`:''}`)},
  eqcdel:el=>{const c=S.eqc[el.dataset.id];if(!c||!CANEDIT)return;confirmDel('Kesinti silinsin mi?',`<b>${esc(c.courier)} · ${km(c.amount)}</b><span>${isoWk(c.w)}. hafta · ${esc(c.note||'Ekipman')}</span>`,()=>delUndo('eqc',c.id,'Kesinti'))},
  eqdel:el=>{const m=S.eqm[el.dataset.id];if(!m||!CANEDIT)return;confirmDel('Hareket silinsin mi?',`<b>${esc(S.eqi[m.item]?.name||'Ürün')} · ${EQK[m.kind][0]}</b><span>${dLabel(m.date)} · ${num(m.qty)} adet${m.courier?' · '+esc(m.courier):''}${(()=>{const cs=Object.values(S.eqc||{}).filter(x=>x.move===m.id);return cs.length?` · ${cs.length} kesinti (${km(cs.reduce((t,x)=>t+num(x.amount),0))}) da silinir`:''})()}</span>`,()=>delUndo('eqm',m.id,'Hareket'))},
  eqitemdel:el=>{const it=S.eqi[el.dataset.id];if(!it)return;if(Object.values(S.eqm||{}).some(m=>m.item===it.id)){merr('Bu ürünün hareketleri var; silmek yerine “Pasif” yap.');return}closeModal();confirmDel('Ürün silinsin mi?',`<b>${esc(it.name)}</b><span>Hareketi olmayan ürün</span>`,()=>delUndo('eqi',it.id,'Ürün'))},
@@ -1435,7 +1574,7 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
  if(f.id==='mf'){const d=Object.fromEntries(new FormData(f));for(const k in d)if(typeof d[k]==='string')d[k]=d[k];const r=MSUB?MSUB(d,f):undefined;if(r!==false)closeModal();return}
  if(f.id==='memForm'){memAdd(f);return}
  if(f.id==='setForm'){const d=Object.fromEntries(new FormData(f)),t=parseMoney(d.tax||'0');if(!d.name.trim()){$('#sErr').textContent='Şirket adı gerekli.';return}if(Number.isNaN(t)||t<0||t>100){$('#sErr').textContent='Oranı 0–100 arası gir.';return}
-  putSettings({...(S.settings||{}),name:d.name.trim(),cur:d.cur,start:d.start_y+'-'+d.start_m,dist:DIST[d.dist]?d.dist:'in',tax:t||0,rday:Math.max(1,Math.min(28,parseInt(d.rday,10)||1)),cb:d.cb==='net'?'net':'fatura'});toast(MODE==='live'?'Ayarlar kaydedildi':'Örnekte uygulandı (kaydedilmez)')}});
+  putSettings({...(S.settings||{}),name:d.name.trim(),cur:d.cur,start:d.start_y+'-'+d.start_m,dist:DIST[d.dist]?d.dist:'in',tax:t||0,rday:Math.max(1,Math.min(28,parseInt(d.rday,10)||1)),cb:d.cb==='net'?'net':'fatura',...('ci' in d?{ci:S.items[d.ci]?d.ci:''}:{})});toast(MODE==='live'?'Ayarlar kaydedildi':'Örnekte uygulandı (kaydedilmez)')}});
 document.addEventListener('change',e=>{const t=e.target;
  if(t.dataset.ksel!==undefined){const id=t.dataset.ksel,ids=[...document.querySelectorAll('.ktab tbody input[data-ksel]')].map(x=>x.dataset.ksel);
   if(KSHIFT&&KLAST&&ids.includes(KLAST)){const a=ids.indexOf(KLAST),b=ids.indexOf(id);for(const x of ids.slice(Math.min(a,b),Math.max(a,b)+1)){if(t.checked)KSEL.add(x);else KSEL.delete(x)}}else{if(t.checked)KSEL.add(id);else KSEL.delete(id)}
@@ -1498,7 +1637,7 @@ function gate(){const g=$('#gate');
 async function login(){if(!sb){toast('Bağlantı kurulamadı; sayfayı yenile');return}NOTE='';
  const{error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:'select_account'}}});if(error){NOTE='Giriş başlatılamadı: '+error.message;gate()}}
 function mAccount(){modal('Hesap',`<div class="sum"><div><span>Giriş yapan</span><b>${esc(ME||'—')}</b></div><div><span>E-posta</span><b style="overflow-wrap:anywhere;white-space:normal;text-align:right">${esc(EMAIL||'—')}</b></div><div><span>Yetki</span><b>${esc(ROLES[ROLE]||'—')}</b></div></div><div style="margin-top:16px">${uiCtl()}</div><div class="acctb"><button type="button" class="btn" data-act="goSet">${ic('set',18)}Ayarlar</button><button type="button" class="btn dang" data-act="logout">${ic('out',18)}Çıkış yap</button></div>`,{noForm:true})}
-async function logout(){try{await presencePing('away')}catch{}try{await sb?.auth.signOut()}catch{}ROLE=null;EMAIL='';ME='';S=blank();MODE='login';document.body.classList.remove('ro','nadm');gate();dirty()}
+async function logout(){try{await presencePing('away')}catch{}try{if(RTC)await sb?.removeChannel(RTC)}catch{}RTC=null;try{await sb?.auth.signOut()}catch{}ROLE=null;EMAIL='';ME='';resetData();await idbClear();S=blank();MODE='login';document.body.classList.remove('ro','nadm');gate();dirty()}
 let ENTER=null;
 function enter(s){if(ENTER)return ENTER;return ENTER=(async()=>{try{
  EMAIL=(s.user?.email||'').toLowerCase();const md=s.user?.user_metadata||{};ME=md.full_name||md.name||EMAIL.split('@')[0];
@@ -1507,10 +1646,12 @@ function enter(s){if(ENTER)return ENTER;return ENTER=(async()=>{try{
  try{ROLE=await q(sb.rpc('mh_role'))}catch{ROLE=null}
  if(!ROLE){MODE='noaccess';gate();dirty();return}
  CANEDIT=ROLE!=='viewer';ISADMIN=ROLE==='admin';document.body.classList.toggle('ro',!CANEDIT);document.body.classList.toggle('nadm',!ISADMIN);
- await loadAll();subscribeRT();startPresence()}finally{ENTER=null}})()}
+ subscribeRT();await loadAll();startPresence()}finally{ENTER=null}})()}
 let RTC=null;
-function subscribeRT(){if(RTC||!sb)return;RTC=sb.channel('mh-sync');for(const t of['mh_settings','mh_recurring','mh_entries','mh_partners','mh_shares','mh_payments','mh_members','mh_courier_pay','mh_couriers','mh_eq_items','mh_eq_moves','mh_eq_charges'])RTC.on('postgres_changes',{event:'*',schema:'public',table:t},()=>reloadSoon());if(ISADMIN)RTC.on('postgres_changes',{event:'*',schema:'public',table:'mh_presence'},()=>presenceLoadSoon());RTC.subscribe()}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reloadSoon()});
+function subscribeRT(){if(RTC||!sb)return;RTC=sb.channel('mh-sync');for(const t of['mh_settings','mh_recurring','mh_entries','mh_partners','mh_shares','mh_payments','mh_members','mh_courier_pay','mh_couriers','mh_eq_items','mh_eq_moves','mh_eq_charges'])RTC.on('postgres_changes',{event:'*',schema:'public',table:t},p=>applyRT(t,p));if(ISADMIN)RTC.on('postgres_changes',{event:'*',schema:'public',table:'mh_presence'},()=>presenceLoadSoon());let n=0;RTC.subscribe(st=>{if(st==='SUBSCRIBED'){if(n++)reloadSoon()}})}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(Date.now()-LASTSYNC>60000)reloadSoon()}else saveCache()});
+window.addEventListener('pagehide',()=>saveCache());
+setInterval(()=>{if(document.visibilityState==='visible'&&MODE==='live'&&Date.now()-LASTSYNC>9*60000)reloadSoon()},60000);
 async function memAdd(f){if(!ISADMIN)return;const d=Object.fromEntries(new FormData(f)),email=String(d.email||'').trim().toLowerCase();
  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){toast('Geçerli bir e-posta gir');return}
  try{await q(sb.from('mh_members').upsert({email,name:String(d.name||'').trim()||null,role:ROLES[d.role]?d.role:'viewer'}));toast(email+' eklendi');f.reset();reloadSoon()}catch(e){werr(e)}}
@@ -1542,7 +1683,7 @@ function memDel(email){if(!ISADMIN||email===EMAIL)return;modal('Erişim kaldır�
 async function boot(){setFmt();route();gate();
  if(!window.supabase?.createClient){MODE='login';NOTE='Bağlantı kütüphanesi yüklenemedi; internet bağlantını kontrol edip sayfayı yenile.';gate();dirty();return}
  sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{flowType:'pkce',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
- sb.auth.onAuthStateChange((ev,s)=>{if(ev==='SIGNED_OUT'){if(MODE==='live'||MODE==='noaccess'||MODE==='loading'){ROLE=null;S=blank();MODE='login';gate();dirty()}}else if(s&&!ROLE&&MODE!=='demo'&&(ev==='SIGNED_IN'||ev==='INITIAL_SESSION'))setTimeout(()=>enter(s),0)});
+ sb.auth.onAuthStateChange((ev,s)=>{if(ev==='SIGNED_OUT'){if(MODE==='live'||MODE==='noaccess'||MODE==='loading'){if(RTC){try{sb.removeChannel(RTC)}catch{}RTC=null}ROLE=null;resetData();S=blank();MODE='login';gate();dirty()}}else if(s&&!ROLE&&MODE!=='demo'&&(ev==='SIGNED_IN'||ev==='INITIAL_SESSION'))setTimeout(()=>enter(s),0)});
  let s=null;try{s=(await sb.auth.getSession()).data?.session}catch(e){NOTE='Oturum açılamadı: '+(e?.message||e)}
  if(s)await enter(s);else if(MODE==='loading'){MODE='login';gate();dirty()}}
 function maybeAsk(){if(ss.get('mh-asked')||!CANEDIT)return;setTimeout(()=>{const late=pending().filter(o=>isLate(o.m));if(!late.length||!$('#modal').hidden)return;ss.set('mh-asked','1');
