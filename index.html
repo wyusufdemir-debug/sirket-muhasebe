@@ -480,6 +480,9 @@ html[data-fs=s]{zoom:.9}html[data-fs=l]{zoom:1.1}html[data-fs=xl]{zoom:1.22}
 .bkl{max-height:min(46vh,420px);border:1px solid var(--line);border-radius:12px}.bkl table{width:100%}.bkl td{padding:8px 10px;border-top:1px solid var(--line)}.bkl tr:first-child td{border-top:0}.bkl td.bkc{width:34px}.bkl input[type=checkbox]{width:18px;height:18px;accent-color:var(--ink)}
 .bkl tr:has(input:checked){background:var(--lime2)}.bks{margin:10px 0 0;font-size:14px}
 @media (max-width:640px){.bkl td:nth-child(3){display:none}}
+.bkl thead th{position:sticky;top:0;z-index:1;background:var(--card);padding:8px 10px;font-size:12px;font-weight:700;color:var(--mute);text-align:left;border-bottom:1px solid var(--line)}.bkl thead th.num{text-align:right}.bkl thead .ksort{font-weight:700;color:var(--mute)}.bkl thead .ksort.on{color:var(--ink)}
+.bkl tbody tr:first-child td{border-top:0}
+@media (max-width:640px){.bkl th:nth-child(3){display:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -998,18 +1001,22 @@ const trNum=v=>{const n=r2(Math.abs(num(v)));return(Number.isInteger(n)?TRN0:TRN
 function kBankDesc(k){const p=[];if(num(k.cash))p.push(`Nakit Ödenen: ${num(k.cash)<0?'-':''}${trNum(k.cash)}`);{const d=r2(num(k.ded)+kCalc(k).eq);if(d)p.push(`Kesinti: ${trNum(d)}`)}if(num(k.adv))p.push(`Avans: ${trNum(k.adv)}`);return wkLabel(k.w)+(p.length?' '+p.join(' / '):'')}
 /* toplu ödeme: filtre + tek tek seçim */
 const kInvSet=k=>!!k.inv;
-function mBank(){if(!CANEDIT)return;const rows=kRows(KW).filter(k=>kCalc(k).pay>0.005);if(!rows.length){toast('Bu haftada ödenecek tutar yok');return}
+let BKS=(()=>{const v=ls.get('mh-bks');return v&&v.k?v:{k:'name',d:1}})();
+function mBank(){if(!CANEDIT)return;const all0=kRows(KW).filter(k=>kCalc(k).pay>0.005),rows=all0.filter(k=>kCalc(k).pay>=1),tiny=all0.length-rows.length;if(!rows.length){toast('Bu haftada ödenecek tutar yok');return}
  const seg=(k,opts,def)=>`<div class="seg" role="group">${opts.map(([v,l])=>`<button type="button" data-act="kbf" data-k="${k}" data-v="${v}" aria-pressed="${v===def}">${l}</button>`).join('')}</div>`;
- const tr=k=>{const c=kCalc(k),st=kInfoSt(kInfo(k.name));return `<tr data-paid="${k.paid?1:0}" data-inv="${kInvSet(k)?1:0}" data-q="${esc(kKey(k.name))}"><td class="bkc"><input type="checkbox" value="${esc(k.id)}" data-p="${c.pay}" aria-label="${esc(k.name)}"></td><td><b>${esc(k.name)}</b>${st!=='ok'?` <span class="chip ${st==='bad'?'coral':'sun'}">${st==='bad'?'IBAN hatalı':'bilgi eksik'}</span>`:''}${k.paid?' <span class="chip lime">ödendi</span>':''}</td><td class="nw mute">${k.inv==='none'?'Faturasız':k.inv?esc(mLabel(k.inv)):'<span class="neg">işaretsiz</span>'}</td><td class="num"><b>${km(c.pay)}</b></td></tr>`};
+ const tr=k=>{const c=kCalc(k),st=kInfoSt(kInfo(k.name));return `<tr data-paid="${k.paid?1:0}" data-inv="${k.inv==='none'?'none':k.inv?'inv':'unset'}" data-q="${esc(kKey(k.name))}" data-n="${esc(k.name)}" data-p="${c.pay}"><td class="bkc"><input type="checkbox" value="${esc(k.id)}" data-p="${c.pay}" aria-label="${esc(k.name)}"></td><td><b>${esc(k.name)}</b>${st!=='ok'?` <span class="chip ${st==='bad'?'coral':'sun'}">${st==='bad'?'IBAN hatalı':'bilgi eksik'}</span>`:''}${k.paid?' <span class="chip lime">ödendi</span>':''}</td><td class="nw mute">${k.inv==='none'?'Faturasız':k.inv?esc(mLabel(k.inv)):'<span class="neg">işaretsiz</span>'}</td><td class="num"><b>${km(c.pay)}</b></td></tr>`};
  modal("Toplu ödeme Excel'i",`<p class="mute" style="margin:-4px 0 12px">${isoWk(KW)}. hafta · ${esc(wkLabel(KW))} · Alıcı · IBAN · Tutar · Açıklama</p>
-  <div class="bkf"><div><span class="lb">Ödeme</span>${seg('pay',[['open','Bekleyenler'],['all','Tümü']],'open')}</div><div><span class="lb">Fatura</span>${seg('inv',[['any','Tümü'],['set','İşaretli'],['unset','İşaretsiz']],'any')}</div></div>
+  <div class="bkf"><div><span class="lb">Ödeme</span>${seg('pay',[['open','Bekleyenler'],['all','Tümü']],'open')}</div><div><span class="lb">Fatura</span>${seg('inv',[['any','Tümü'],['inv','Faturalı'],['none','Faturasız'],['unset','İşaretsiz']],'any')}</div></div>
   <div class="bkt"><input class="inp sm" type="search" id="bkQ" placeholder="Kurye ara" autocomplete="off" aria-label="Kurye ara"><button type="button" class="btn sm" data-act="kbsel" data-v="1">Tümünü seç</button><button type="button" class="btn sm ghost" data-act="kbsel" data-v="0">Kaldır</button></div>
-  <div class="scroll bkl"><table class="kprev"><tbody>${rows.map(tr).join('')}</tbody></table><div class="empty" id="bkE" hidden>Bu filtrede kurye yok.</div></div>
-  <p class="bks" id="bkS"></p><p class="fine" style="margin:6px 0 0">Fatura "İşaretli": fatura ayı seçilmiş veya faturasız işaretlenmiş kuryeler.</p>`,
+  <div class="scroll bkl"><table class="kprev"><thead><tr><th class="bkc"></th><th><button type="button" class="ksort" data-act="kbsort" data-k="name" title="İsme göre sırala">Kurye</button></th><th>Fatura</th><th class="num"><button type="button" class="ksort" data-act="kbsort" data-k="pay" title="Tutara göre sırala">Tutar</button></th></tr></thead><tbody>${rows.map(tr).join('')}</tbody></table><div class="empty" id="bkE" hidden>Bu filtrede kurye yok.</div></div>
+  <p class="bks" id="bkS"></p>${tiny?`<p class="fine" style="margin:6px 0 0">₺1'in altında kalan ${tiny} kurye (kuruş farkı) listeye alınmadı.</p>`:''}`,
   {ok:'Seçilenleri indir',nofocus:true,submit:()=>{const ids=[...$('#modal').querySelectorAll('.bkl tbody tr:not([hidden]) input:checked')].map(c=>c.value);if(!ids.length)return merr('En az bir kurye seç.');const all=$('#modal [data-k=pay][aria-pressed=true]')?.dataset.v==='all';setTimeout(()=>kBank(ids,undefined,ids.length===rows.length?(all?'all':''):'secili'),50)}});
- const m=$('#modal');m.querySelector('.bkl').addEventListener('change',bkSum);m.querySelector('#bkQ').addEventListener('input',()=>bkApply(false));m.querySelector('#bkQ').addEventListener('keydown',e=>{if(e.key==='Enter')e.preventDefault()});bkApply(true)}
+ const m=$('#modal');m.querySelector('.bkl').addEventListener('change',bkSum);m.querySelector('#bkQ').addEventListener('input',()=>bkApply(false));m.querySelector('#bkQ').addEventListener('keydown',e=>{if(e.key==='Enter')e.preventDefault()});bkSort();bkApply(true)}
+function bkSort(){const m=$('#modal'),tb=m.querySelector('.bkl tbody');if(!tb)return;const {k,d}=BKS,rs=[...tb.rows];
+ rs.sort((a,b)=>k==='pay'?(num(a.dataset.p)-num(b.dataset.p))*d||cmpTr(a.dataset.n,b.dataset.n):cmpTr(a.dataset.n,b.dataset.n)*d);rs.forEach(r=>tb.appendChild(r));
+ m.querySelectorAll('[data-act=kbsort]').forEach(b=>{const on=b.dataset.k===k;b.classList.toggle('on',on);b.dataset.dir=on?(d>0?'▲':'▼'):'↕';b.setAttribute('aria-sort',on?(d>0?'ascending':'descending'):'none')})}
 function bkApply(reset){const m=$('#modal'),v=k=>m.querySelector(`[data-act=kbf][data-k=${k}][aria-pressed=true]`)?.dataset.v,pay=v('pay'),inv=v('inv'),q=kKey(m.querySelector('#bkQ')?.value||'');let n=0;
- m.querySelectorAll('.bkl tbody tr').forEach(r=>{const show=(pay==='all'||r.dataset.paid==='0')&&(inv==='any'||(inv==='set')===(r.dataset.inv==='1'))&&(!q||r.dataset.q.includes(q));r.hidden=!show;if(show)n++;if(reset)r.querySelector('input').checked=show});
+ m.querySelectorAll('.bkl tbody tr').forEach(r=>{const show=(pay==='all'||r.dataset.paid==='0')&&(inv==='any'||r.dataset.inv===inv)&&(!q||r.dataset.q.includes(q));r.hidden=!show;if(show)n++;if(reset)r.querySelector('input').checked=show});
  m.querySelector('#bkE').hidden=n>0;bkSum()}
 function bkSum(){const m=$('#modal'),vis=[...m.querySelectorAll('.bkl tbody tr:not([hidden]) input')],ch=vis.filter(c=>c.checked),t=ch.reduce((a,c)=>a+num(c.dataset.p),0),el=m.querySelector('#bkS');if(el)el.innerHTML=`<b>${ch.length}</b> / ${vis.length} kurye seçili · <b>${km(t)}</b>`;const b=m.querySelector('.mfoot .pri, button[type=submit]');if(b)b.disabled=!ch.length}
 function kBankAsk(list){const op=list.filter(k=>!k.paid);if(!op.length||!CANEDIT)return;const t=r2(op.reduce((a,k)=>a+kCalc(k).pay,0));
@@ -1637,6 +1644,7 @@ const A={
  kbank:()=>mBank(),
  kbankmenu:()=>mBank(),
  kbf:el=>{const m=$('#modal');m.querySelectorAll(`[data-act=kbf][data-k="${el.dataset.k}"]`).forEach(b=>b.setAttribute('aria-pressed',b===el));bkApply(true)},
+ kbsort:el=>{const k=el.dataset.k;BKS=BKS.k===k?{k,d:-BKS.d}:{k,d:k==='pay'?-1:1};ls.set('mh-bks',BKS);bkSort()},
  kbsel:el=>{$('#modal').querySelectorAll('.bkl tbody tr:not([hidden]) input[type=checkbox]').forEach(c=>c.checked=el.dataset.v==='1');bkSum()},
  kbankgo:()=>{closeModal();KTAB='info';KIF={q:'',st:'todo'};ls.set('mh-ktab',KTAB);dirty();scrollTo({top:0})},
  ktab:el=>{const v=el.dataset.v;if(v==='eq'){location.hash='#ekipman';return}KTAB=v;ls.set('mh-ktab',KTAB);if(location.hash!=='#kurye')location.hash='#kurye';else{dirty();scrollTo({top:0})}},
