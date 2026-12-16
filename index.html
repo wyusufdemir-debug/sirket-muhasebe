@@ -566,8 +566,7 @@ function parseMoney(s){s=String(s??'').trim().replace(/[₺$€\s]/g,'').replace
 /* ---------- veri deposu ---------- */
 const COLS=['items','months','entries','assets','partners','payments','couriers','kinfo','eqi','eqm','eqc'];
 const blank=()=>({settings:null,items:{},months:{},entries:{},assets:{},partners:{},payments:{},couriers:{},kinfo:{},eqi:{},eqm:{},eqc:{},rc:{},members:[]});
-const SB_URL='https://iehirjnjfpubrebbfoqg.supabase.co',SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImllaGlyam5qZnB1YnJlYmJmb3FnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMjM3OTIsImV4cCI6MjExMTc5OTc5Mn0.O45LwBqaflF8Cg-eAp4w9TY6AI1EvFyUTvt9EvD9kl8';
-const OLD_SB=['https://pgkoackeueinxkfyoikd.supabase.co','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBna29hY2tldWVpbnhrZnlvaWtkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5ODYyOTksImV4cCI6MjExMTU2MjI5OX0._z0RzX9NksVvKSR4FWb_lhgAbtzKupvDcWiIAaVXvuM'],OLD_TK='sb-pgkoackeueinxkfyoikd-auth-token';
+const SB_URL='https://pgkoackeueinxkfyoikd.supabase.co',SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBna29hY2tldWVpbnhrZnlvaWtkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5ODYyOTksImV4cCI6MjExMTU2MjI5OX0._z0RzX9NksVvKSR4FWb_lhgAbtzKupvDcWiIAaVXvuM';
 let D=null,S=blank(),MODE='loading',NOTE='',sb=null,ROLE=null,EMAIL='',ME='',CANEDIT=false,ISADMIN=false;const ACCESS=true,HAS_TRASH=true;
 const TB={items:'mh_recurring',entries:'mh_entries',assets:'mh_entries',partners:'mh_partners',payments:'mh_payments',couriers:'mh_courier_pay',kinfo:'mh_couriers',eqi:'mh_eq_items',eqm:'mh_eq_moves',eqc:'mh_eq_charges',rc:'mh_receipts'};
 const ROLES={admin:'Yönetici',editor:'Düzenleyici',viewer:'İzleyici'};
@@ -593,7 +592,7 @@ const RAW={},DIRTYT=new Set(),DELTA=new Set(['mh_entries','mh_courier_pay','mh_c
 let SETROW=null,LASTSYNC=0,FULLAT=0,WM=null,RAWOK=false,INF=0,BT=0,BTW=0;
 /* yerel önbellek (IndexedDB): uygulama anında açılır, sonra yalnızca değişenler indirilir */
 let IDB=null;
-function idb(){if(IDB)return IDB;return IDB=new Promise(res=>{try{const r=indexedDB.open('mh-cache-iehir',1);r.onupgradeneeded=()=>{try{r.result.createObjectStore('kv')}catch{}};r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);r.onblocked=()=>res(null)}catch{res(null)}})}
+function idb(){if(IDB)return IDB;return IDB=new Promise(res=>{try{const r=indexedDB.open('mh-cache',1);r.onupgradeneeded=()=>{try{r.result.createObjectStore('kv')}catch{}};r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);r.onblocked=()=>res(null)}catch{res(null)}})}
 async function idbGet(k){const db=await idb();if(!db)return null;return new Promise(res=>{try{const g=db.transaction('kv').objectStore('kv').get(k);g.onsuccess=()=>res(g.result??null);g.onerror=()=>res(null)}catch{res(null)}})}
 async function idbSet(o){const db=await idb();if(!db)return false;return new Promise(res=>{try{const tx=db.transaction('kv','readwrite'),st=tx.objectStore('kv');for(const k of Object.keys(o))st.put(o[k],k);tx.oncomplete=()=>res(true);tx.onerror=tx.onabort=()=>res(false)}catch{res(false)}})}
 async function idbClear(){const db=await idb();if(!db)return;return new Promise(res=>{try{const tx=db.transaction('kv','readwrite');tx.objectStore('kv').clear();tx.oncomplete=tx.onerror=tx.onabort=()=>res()}catch{res()}})}
@@ -688,20 +687,6 @@ function build(){if(!ROLE)return;const val=t=>[...(RAW[t]?.values()||[])],st=SET
  N.members=mb.map(m=>({email:m.email,role:m.role,name:m.name||''})).sort((a,b)=>a.email.localeCompare(b.email));
  const first=MODE!=='live';S=N;MODE='live';NOTE='';setFmt();if(first)dirty();else bgDirty();if(first)maybeAsk()}
 window.__mhSync=()=>({full:FULLAT,wm:WM,sync:LASTSYNC,cache:RAWOK,raw:Object.fromEntries(Object.entries(RAW).map(([k,v])=>[k,v.size]))});
-
-/* eski projedeki dekont dosyalarını yeni projeye bir kez taşı (eski oturum tarayıcıda duruyorsa) */
-let RCMIG=null;function rcMigrate(){if(RCMIG||!CANEDIT)return RCMIG;return RCMIG=(async()=>{try{
- if(localStorage.getItem('mh-rcmig')==='1')return;const rows=[...(RAW.mh_receipts?.values()||[])];if(!rows.length)return;
- if(!localStorage.getItem(OLD_TK))return;
- const old=window.supabase.createClient(OLD_SB[0],OLD_SB[1],{auth:{persistSession:true,autoRefreshToken:false,detectSessionInUrl:false,storageKey:OLD_TK}});
- let ok=0,moved=0;for(const r of rows){try{
-  const {data:ex}=await sb.storage.from('mh-receipts').createSignedUrl(r.path,60);if(ex?.signedUrl){ok++;continue}
-  const {data:b,error}=await old.storage.from('mh-receipts').download(r.path);if(error||!b)continue;
-  const {error:e2}=await sb.storage.from('mh-receipts').upload(r.path,b,{contentType:r.mime||b.type||undefined,upsert:false});
-  if(!e2||/exist|duplicate/i.test(e2.message||'')){ok++;moved++}}catch{}}
- if(ok===rows.length){localStorage.setItem('mh-rcmig','1');try{localStorage.removeItem(OLD_TK)}catch{}}
- if(moved)toast(moved+' dekont dosyası yeni sunucuya taşındı');
-}catch(e){console.warn('rcmig',e)}finally{RCMIG=null}})()}
 
 
 /* ---------- hesaplama motoru ---------- */
@@ -1792,7 +1777,7 @@ function enter(s){if(ENTER)return ENTER;return ENTER=(async()=>{try{
  try{ROLE=await q(sb.rpc('mh_role'))}catch{ROLE=null}
  if(!ROLE){MODE='noaccess';gate();dirty();return}
  CANEDIT=ROLE!=='viewer';ISADMIN=ROLE==='admin';document.body.classList.toggle('ro',!CANEDIT);document.body.classList.toggle('nadm',!ISADMIN);
- subscribeRT();await loadAll();startPresence();rcMigrate()}finally{ENTER=null}})()}
+ subscribeRT();await loadAll();startPresence()}finally{ENTER=null}})()}
 let RTC=null;
 function subscribeRT(){if(RTC||!sb)return;RTC=sb.channel('mh-sync');for(const t of['mh_settings','mh_recurring','mh_entries','mh_partners','mh_shares','mh_payments','mh_members','mh_courier_pay','mh_couriers','mh_eq_items','mh_eq_moves','mh_eq_charges','mh_receipts'])RTC.on('postgres_changes',{event:'*',schema:'public',table:t},p=>applyRT(t,p));if(ISADMIN)RTC.on('postgres_changes',{event:'*',schema:'public',table:'mh_presence'},()=>presenceLoadSoon());let n=0;RTC.subscribe(st=>{if(st==='SUBSCRIBED'){if(n++)reloadSoon()}})}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(Date.now()-LASTSYNC>60000)reloadSoon()}else saveCache()});
